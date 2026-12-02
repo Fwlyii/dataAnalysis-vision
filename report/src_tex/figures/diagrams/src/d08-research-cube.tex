@@ -1,17 +1,24 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=3pt]{standalone}
 \input{diagram-style}
 \begin{document}
-\begin{tikzpicture}[node distance=6mm and 6mm]
-  \node[na, minimum width=65mm] (core) {\nt{核心问题：如何组织输入与反馈提升效能}{固定底层权重，系统调节外显交互条件}};
-  \node[n, minimum width=30mm, below left=7mm and -15mm of core] (d1) {\ttl{维度一：输出组织}\\[1.5pt]\sub{简洁分步 / 中文 / 限长}};
-  \node[n, minimum width=30mm, below right=7mm and -15mm of core] (d2) {\ttl{维度二：证据位置}\\[1.5pt]\sub{10/20篇问答 $\cdot$ 9位扫描}};
-  \node[n, minimum width=65mm, below=20mm of core] (d3) {\nt{维度三：执行反馈与修改轮次}{重采样 / 自检 / 状态 / 诊断 / 单反例 / 多反例}};
-  \node[na, minimum width=65mm, below=6mm of d3] (out) {\nt{五项实证结论（2低维 + 2多维 + 1反常）}{同题配对差值 $\cdot$ 5,000次聚类Bootstrap区间}};
-
-  \draw[a] (core.south) -- ++(0,-3mm) -| (d1.north);
-  \draw[a] (core.south) -- ++(0,-3mm) -| (d2.north);
-  \draw[a] (d1.south) -- (d1.south |- d3.north);
-  \draw[a] (d2.south) -- (d2.south |- d3.north);
-  \draw[a] (d3) -- (out);
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[na=134mm] (top) at (62,40) {\nt{固定模型参数，只调节输入一侧}{观测量：是否答对 $Z$、输出 Token 数 $T$、是否截断 $\tau$}};
+  \node[n=74mm] (d1) at (27,23) {\nt{输出要求 $p$}{31 种提示策略}};
+  \node[n=27mm] (d2) at (88,23) {\nt{证据布局 $\ell=(D,k)$}{文档数与证据位置}};
+  \node[n=27mm] (d3) at (118,23) {\nt{执行反馈 $\phi=(f,r)$}{反馈粒度与轮次}};
+  \node[ng=22mm] (q1) at (1,7) {RQ1\\输出组织};
+  \node[ng=22mm] (q2) at (27,7) {RQ2\\作答语言};
+  \node[ng=22mm] (q3) at (53,7) {RQ3\\极端约束};
+  \node[ng=27mm] (q4) at (88,7) {RQ4\\模型 × 位置 × 文档};
+  \node[ng=27mm] (q5) at (118,7) {RQ5\\模型 × 反馈 × 轮次};
+  \node[n=22mm] (f1) at (1,-10) {\nt{发现一}{低维 · 二维关系}};
+  \node[n=22mm] (f2) at (27,-10) {\nt{发现二}{低维 · 二维关系}};
+  \node[n=22mm] (f3) at (53,-10) {\nt{发现三}{异常现象}};
+  \node[n=27mm] (f4) at (88,-10) {\nt{发现四}{高维 · 三变量交互}};
+  \node[n=27mm] (f5) at (118,-10) {\nt{发现五}{高维 · 三变量交互}};
+  \foreach \i in {1,2,3} { \draw[a] (d1.south -| q\i) -- (q\i); \draw[a] (q\i) -- (f\i); }
+  \draw[a] (d2) -- (q4); \draw[a] (q4) -- (f4);
+  \draw[a] (d3) -- (q5); \draw[a] (q5) -- (f5);
+  \draw[a] (top.south -| d1) -- (d1); \draw[a] (top.south -| d2) -- (d2); \draw[a] (top.south -| d3) -- (d3);
 \end{tikzpicture}
 \end{document}

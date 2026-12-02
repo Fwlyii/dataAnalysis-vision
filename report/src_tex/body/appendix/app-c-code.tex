@@ -1,10 +1,10 @@
-\chapter{核心数据清洗、统计推断与前端引擎源码清单}\label{app:code}
+\section{核心源码}\label{app:code}
 
-本附录按“数据清洗归并—AST 评分修正—防泄漏反馈评测—聚类 Bootstrap 统计—五球门户状态机—原生 SVG 与色彩引擎—防漂移构建与浏览器验收”的工程链路，摘录本仓库八个核心模块的关键源码实现。所有代码均直接取自仓库对应源文件，未作伪代码简化。
+本节按“清洗归并—评分修正—反馈生成—统计推断—前端—构建与测试”的顺序摘录关键源码。代码均直接取自仓库中的对应文件，未改写为伪代码。
 
-\section{21 列统一匿名特征归并与作用域脱敏实现}
+\subsection{统一特征归并与题号脱敏}
 
-脚本 \texttt{scripts/cleaning/build\_unified\_features.py} 负责读取五类实验清洗表，严格校验数值有限性与 UTC 时区信息，使用实验域前缀拼接题号生成不可逆的 24 位 SHA-256 伪匿名键 \texttt{question\_key}，并在导出 \texttt{all\_records.csv.gz} 时保持物理初稿唯一与空值不填零。
+脚本 \texttt{scripts/cleaning/build\_unified\_features.py} 读取各实验的清洗表，检查数值是否有限、时间戳是否带时区，用实验前缀与题号拼接后的 SHA-256 前 24 位生成 \texttt{question\_key}，导出时保证共享初稿只记录一次、空值不填 0。
 
 \begin{lstlisting}[language=Python, caption={scripts/cleaning/build\_unified\_features.py 统一类型转换、脱敏与物理去重主循环}]
 def boolean(x):
@@ -32,9 +32,9 @@ def cell(v):
     return '' if v is None else str(v).lower() if isinstance(v, bool) else v
 \end{lstlisting}
 
-\section{可见输出组织形态与响应状态规则分类器}
+\subsection{输出形态与结果状态的规则分类}
 
-脚本 \texttt{scripts/cleaning/classify\_and\_audit.py} 对推理与文档问答共 149,200 条响应执行确定性规则标注，分离外显排版形态（显式步骤标记、项目符号、多行无标记、单行短答）与底层完成状态（请求失败、长度截断、答案未解析、正常判分），支撑工作台“输出形态与约束”交叉矩阵联动。
+脚本 \texttt{scripts/cleaning/classify\_and\_audit.py} 对推理与文档问答的 149,200 条回答做确定性规则标注，分别得到外显形态（显式步骤标记、项目符号、无标记多行、单行短答）和结果状态（请求失败、长度截断、答案未解析、正常判分），供探索台的“输出形态与约束”矩阵使用。
 
 \begin{lstlisting}[language=Python, caption={scripts/cleaning/classify\_and\_audit.py 正则形态分类与完成状态判定}]
 def classify(row, dataset, anonymous_id):
@@ -65,11 +65,11 @@ def classify(row, dataset, anonymous_id):
     return style, state, family, limit, words, chars
 \end{lstlisting}
 
-\section{代码生成 AST-v2 目标函数规范化与依赖内迁器}
+\subsection{代码生成的目标函数规范化}
 
-针对初版评测器在类方法缩进与函数外标准库导入上产生的假性报错，\texttt{experiments/code\_generation/src/evaluate\_responses.py} 实现了 \texttt{normalized\_generated\_function}：先剥离公共缩进解析 AST，再把顶层导入、常量和辅助函数安全移入目标函数体内部（置于文档字符串之后），最后拷贝官方参考函数的类型注解与装饰器并用 \texttt{ast.unparse} 还原合法源码。
+\texttt{experiments/code\_generation/src/evaluate\_responses.py} 中的 \texttt{normalized\_generated\_function} 用于避免类方法缩进和函数外导入造成的误判：先剥离公共缩进解析 AST，再把顶层导入、常量和辅助函数安全移入目标函数体内部（置于文档字符串之后），最后拷贝官方参考函数的类型注解与装饰器并用 \texttt{ast.unparse} 还原合法源码。
 
-\begin{lstlisting}[language=Python, caption={experiments/code\_generation/src/evaluate\_responses.py 中 AST-v2 规范化实现}]
+\begin{lstlisting}[language=Python, caption={experiments/code\_generation/src/evaluate\_responses.py 目标函数规范化}]
 def normalized_generated_function(
     source: str, original_name: str, reference: ast.FunctionDef | ast.AsyncFunctionDef
 ) -> str:
@@ -104,11 +104,11 @@ def normalized_generated_function(
     return ast.unparse(target)
 \end{lstlisting}
 
-\section{代码修复防隐藏测试泄漏的六臂反馈构造器}
+\subsection{代码修复的反馈生成（防止保留测试泄漏）}
 
-模块 \texttt{experiments/code\_repair\_v2/src/protocol.py} 从函数输入结构与字段白名单投影两个层面锁死反馈信息边界：即便传入字典同时挂载了保留集结果，\texttt{feedback\_message} 也只读取 \texttt{evaluation["public"]} 并按 \texttt{DIAGNOSTIC\_FIELDS} 或 \texttt{CASE\_FIELDS} 过滤键值，从根源阻断隐藏测试用例泄漏。
+模块 \texttt{experiments/code\_repair\_v2/src/protocol.py} 从两个层面限制反馈内容：即使传入的字典中同时含有保留测试结果，\texttt{feedback\_message} 也只读取 \texttt{evaluation["public"]} 并按 \texttt{DIAGNOSTIC\_FIELDS} 或 \texttt{CASE\_FIELDS} 白名单过滤字段。
 
-\begin{lstlisting}[language=Python, caption={experiments/code\_repair\_v2/src/protocol.py 物理隔离反馈消息构造函数}]
+\begin{lstlisting}[language=Python, caption={experiments/code\_repair\_v2/src/protocol.py 反馈生成函数}]
 DIAGNOSTIC_FIELDS = ('kind', 'stage', 'error_type', 'error_message',
                      'line', 'column', 'source_line', 'candidate_traceback')
 CASE_FIELDS = ('case_index', 'input', 'expected', 'actual', 'error_type', 'error_message')
@@ -143,9 +143,9 @@ def feedback_message(arm, evaluation):
     return 'Diagnostic test feedback:\n' + json.dumps(feedback, ensure_ascii=False) + '\n\n' + INSTRUCTION
 \end{lstlisting}
 
-\section{按独立题目聚类的配对 Bootstrap 置信区间引擎}
+\subsection{按题聚类的配对 Bootstrap}
 
-脚本 \texttt{scripts/analysis/derive\_concise\_ci.py} 与 \texttt{experiments/code\_repair\_v2/src/analyze.py} 均采用按题号整簇有放回抽样（$B=5{,}000, \text{seed}=91$）。下方代码展示了在代码生成 193 道共同可评题（每题 5 次重复采样）上按题簇聚合分子分母并重算 \texttt{BeConcise} 相对 \texttt{DefaultCoT} 95\% 差值区间的核心实现。
+脚本 \texttt{scripts/analysis/derive\_concise\_ci.py} 与 \texttt{experiments/code\_repair\_v2/src/analyze.py} 均以题目为单位整簇有放回抽样（$N_{\mathrm B}=5{,}000$；前者种子为 91，后者为 20261105；各项分析的种子见附录~\ref{app:vizspec}）。下方代码展示了在代码生成 193 道共同可评题（每题 5 次重复采样）上按题簇聚合分子分母并重算 \texttt{BeConcise} 相对 \texttt{DefaultCoT} 95\% 差值区间的核心实现。
 
 \begin{lstlisting}[language=Python, caption={scripts/analysis/derive\_concise\_ci.py 按题簇配对重采样核心循环}]
 for model in sorted({m for (m, _, _) in agg}):
@@ -166,91 +166,11 @@ for model in sorted({m for (m, _, _) in agg}):
     out[model] = {'point_pp': round(point * 100, 2), 'ci95_pp': [round(lo, 2), round(hi, 2)]}
 \end{lstlisting}
 
-\section{五球时空光晕入口状态机与无障碍降级控制}
+\subsection{构建时的摘要校验与浏览器数值核验}
 
-前端脚本 \texttt{app/src/zhiwei-gate.js} 管理首页开场动画、SVG 光学刻度环生成、视口自适应星尘粒子场以及 \texttt{prefers-reduced-motion} 无障碍静态直达逻辑，确保视觉表现力与键盘可控性兼备。
+以下两段代码分别摘自构建脚本 \texttt{scripts/system/build\_web\_app.py} 与浏览器测试 \texttt{tests/browser/zhiwei.mjs}：前者在打包时检查图稿元数据与特征包的 SHA-256 是否一致，后者读取页面上渲染出的数字，与数据快照逐项比对。
 
-\begin{lstlisting}[language=JavaScript, caption={app/src/zhiwei-gate.js 开场状态切换、减少动态效果降级与自适应粒子场}]
-function finishIntro() {
-  clearTimeout(introTimer);
-  gate.dataset.phase = 'idle';
-  skip.hidden = true;
-  replay.disabled = false;
-  orbits.inert = false;
-  footer.inert = false;
-  status.textContent = '请选择一个光球，进入对应研究板块。';
-  if (focusOnArrival || document.activeElement === skip) links[0].focus({preventScroll: true});
-  focusOnArrival = false;
-}
-
-function playIntro(focus) {
-  if (preference.matches) { finishIntro(); return; }
-  clearTimeout(introTimer);
-  gate.dataset.phase = 'idle';
-  void gate.offsetWidth;
-  gate.dataset.phase = 'intro';
-  introElapsed = 0;
-  focusOnArrival = focus;
-  skip.hidden = false;
-  replay.disabled = true;
-  orbits.inert = true;
-  footer.inert = true;
-  if (focus) skip.focus({preventScroll: true});
-  status.textContent = '正在聚焦研究现场，可以跳过开场。';
-  introTimer = setTimeout(finishIntro, 3400);
-}
-
-function resizeField() {
-  width = gate.clientWidth;
-  height = gate.clientHeight;
-  const ratio = Math.min(devicePixelRatio || 1, 1.75);
-  canvas.width = width * ratio;
-  canvas.height = height * ratio;
-  context?.setTransform(ratio, 0, 0, ratio, 0, 0);
-  particles = Array.from({length: width < 700 ? 65 : 140}, (_, index) => ({
-    x: ((index * 373 + 137) % 997) / 997 * width,
-    y: ((index * 211 + 53) % 991) / 991 * height,
-    phase: index * 2.39996,
-    radius: index % 9 === 0 ? 1.1 : 0.55
-  }));
-}
-\end{lstlisting}
-
-\section{原生 SVG 感知均匀色空间映射与防溢出文本裁剪}
-
-在 \texttt{app/src/zhiwei.js} 中，我们不依赖外部色彩库，直接通过 \texttt{OKLCH} 到线性 \texttt{LMS} 再到标准 \texttt{sRGB} 的伽马校正变换生成感知亮度均匀的顺序色阶与紫—橙发散色阶，并配套实现了 SVG 节点创建与 \texttt{fitText} 安全字宽裁剪工具函数。
-
-\begin{lstlisting}[language=JavaScript, caption={app/src/zhiwei.js 中 OKLCH 色彩空间矩阵转换与原生 SVG 构造工具}]
-function oklch(L, C, hue) {
-  const a = C * Math.cos(hue * Math.PI / 180), b = C * Math.sin(hue * Math.PI / 180);
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
-  const rgb = [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
-  ];
-  return '#' + rgb.map(v => {
-    v = Math.max(0, Math.min(1, v));
-    v = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
-    return Math.round(v * 255).toString(16).padStart(2, '0');
-  }).join('');
-}
-
-function divergeColor(delta, maxAbs = 15) {
-  const t = Math.max(-1, Math.min(1, delta / maxAbs));
-  return t >= 0
-    ? oklch(0.86 - 0.32 * t, 0.03 + 0.14 * t, 282)
-    : oklch(0.86 - 0.28 * (-t), 0.03 + 0.13 * (-t), 52);
-}
-\end{lstlisting}
-
-\section{静态构建 SHA-256 指纹互锁与无头浏览器数值核验}
-
-最后两段代码分别摘自后端构建管线 \texttt{scripts/system/build\_web\_app.py} 与前端回归脚本 \texttt{tests/browser/zhiwei.mjs}：前者在每次打包时强制校验图稿元数据与压缩特征包的 SHA-256 哈希同源，后者在真实 Chromium 浏览器中抓取 DOM 渲染出的文本数字，并与底层科研快照逐项做浮点容差比对。
-
-\begin{lstlisting}[language=Python, caption={scripts/system/build\_web\_app.py 构建期图证同源哈希互锁检查}]
+\begin{lstlisting}[language=Python, caption={scripts/system/build\_web\_app.py 构建时的摘要校验}]
 code_figures = ROOT / 'reports/figures/code_generation'
 code_meta = json.loads((code_figures / 'figure-metadata.json').read_text(encoding='utf-8'))
 if code_meta['source_evidence_sha256'] != hashlib.sha256(code_path.read_bytes()).hexdigest():
@@ -260,7 +180,7 @@ if hashlib.sha256(packed_code).hexdigest() != code['features_sha256']:
     raise ValueError('Code scores and evidence belong to different snapshots.')
 \end{lstlisting}
 
-\begin{lstlisting}[language=JavaScript, caption={tests/browser/zhiwei.mjs 浏览器端数值容差断言与零溢出巡检}]
+\begin{lstlisting}[language=JavaScript, caption={tests/browser/zhiwei.mjs 数值比对与横向溢出检查}]
 const numbers = text =>
   (String(text).replace(/[−–]/g, '-').replaceAll(',', '').match(/[+-]?\d+(?:\.\d+)?/g) || []).map(Number);
 const closeTo = (actual, expected, label, tolerance = 0.051) =>
@@ -274,37 +194,32 @@ for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 720], [390, 844]]) {
 }
 \end{lstlisting}
 
-\section{探索台 Vega-Lite 二维框选集合过滤与错误率联动}
+\subsection{探索台的框选过滤与结果构成联动}
 
-模块 \texttt{app/src/code-study.js} 监听 Vega-Lite 散点视图回传的数据域矩形范围 \texttt{[xmin, xmax, ymin, ymax]}，实时从 93 个模型$\times$提示统计单元中筛出命中子集，动态重算总可评样本数与 14 类错误的条件占比并驱动右侧 ECharts 柱状图刷新。
+探索台“输出开销与测试表现”视图在散点图上拖动框选，松开后把框选范围换算回数据坐标写入共享状态，再由状态重绘散点与右侧的结果构成。结果构成按回答数加权，对应正文式~\eqref{eq:brush}。
 
-\begin{lstlisting}[language=JavaScript, caption={app/src/code-study.js 二维框选条件集合筛选与首要失败环节诊断}]
-if (s.view === 'tokens' && s.brush) {
-  const b = s.brush;
-  const rs = D.stats.filter(r =>
-    r.prompt !== '__all' &&
-    r.mean_output_tokens >= b[0] && r.mean_output_tokens <= b[1] &&
-    r.pass[s.k - 1] * 100 >= b[2] && r.pass[s.k - 1] * 100 <= b[3]
-  );
-  const n = rs.reduce((acc, r) => acc + r.n, 0);
-  if (!n) {
-    return '<h2>这个范围内没有实测条件。</h2><p>扩大范围或清除框选，可返回全部 93 个条件。</p>';
-  }
-  const rates = D.error_categories
-    .map(error => ({error, count: rs.reduce((acc, r) => acc + (r.errors[error] || 0), 0)}))
-    .sort((a, b) => b.count - a.count);
-  const top = rates[0];
-  return `<h2>结合输出开销，进一步区分失败发生的环节。</h2>` +
-         `<p>${rs.length} 个条件中，${esc(ERROR_LABELS[top.error])}为 ` +
-         `${fmt(top.count)} / ${fmt(n)}（${pct(top.count / n, 2)}）。</p>`;
-}
+\begin{lstlisting}[language=JavaScript, caption={app/src/zhiwei-explore.js 框选换算、条件过滤与结果构成}]
+// 松开鼠标：像素范围换算回（平均 Token，Pass@K）的数据范围，写入共享状态后重绘
+ov.addEventListener('pointerup', e => {
+  const p = pt(e), a = st; st = null;
+  if (Math.abs(p[0] - a[0]) < 6 || Math.abs(p[1] - a[1]) < 6) { set({ brush: null }); return; }
+  set({ brush: [x.inv(Math.min(a[0], p[0])), x.inv(Math.max(a[0], p[0])),
+                y.inv(Math.max(a[1], p[1])), y.inv(Math.min(a[1], p[1]))] });
+});
+// 落在框内的条件；结果构成按可评回答数加权
+const inB = c => b && c.t >= b[0] && c.t <= b[1] && c[key] >= b[2] && c[key] <= b[3];
+const sel = b ? pts.filter(inB) : pts;
+const n = sel.reduce((a, c) => a + c.n, 0);                 // 可评回答数
+const passN = sel.reduce((a, c) => a + c.p1 / 100 * c.n, 0); // 通过
+const exN = sel.reduce((a, c) => a + c.ex, 0);               // 代码提取失败
+const other = n - passN - exN;                               // 断言与运行失败
 \end{lstlisting}
 
-\section{代码修复补充批次缺失敏感性逻辑上下界核算}
+\subsection{代码修复实验缺失结果的上下界}
 
-在 \texttt{experiments/code\_repair\_v2/src/analyze.py} 中，针对任何可能存在的未完成评测项，分析器拒绝将其粗暴当作 0 分处理，而是严格在原计划分母 $N_{0}$ 下同时输出极端悲观下界（未知全败）与极端乐观上界（未知全胜），确保结果报告透明严谨。
+\texttt{experiments/code\_repair\_v2/src/analyze.py} 不把未完成评测的记录当作 0 分，而是在原计划分母下同时给出悲观下界（未知结果全部失败）和乐观上界（未知结果全部通过）。正式实验中没有未知结果，两个界限重合。
 
-\begin{lstlisting}[language=Python, caption={experiments/code\_repair\_v2/src/analyze.py 计划分母未知结果逻辑上下界计算}]
+\begin{lstlisting}[language=Python, caption={experiments/code\_repair\_v2/src/analyze.py 缺失结果的上下界}]
 def compute_planned_endpoint_bounds(records, planned_programs):
     known_pass = sum(1 for r in records if r['outcome_known'] and r['strong_pass'] is True)
     known_fail = sum(1 for r in records if r['outcome_known'] and r['strong_pass'] is False)
@@ -323,12 +238,11 @@ def compute_planned_endpoint_bounds(records, planned_programs):
     }
 \end{lstlisting}
 
+\subsection{只依赖标准库的启动脚本}
 
-\section{标准库零依赖本地 HTTP 启动服务实现}
+入口脚本 \texttt{app/launch.py} 只依赖 Python 标准库：启动时先调用构建脚本生成经过摘要校验的 \texttt{app/dist/} 目录，再在 \texttt{127.0.0.1} 上启动多线程静态服务，无需安装任何第三方 Web 框架。
 
-入口脚本 \texttt{app/launch.py} 仅依赖 Python 标准库中的 \texttt{importlib}、\texttt{http.server} 与 \texttt{threading} 模块：启动时先动态调用构建器生成经哈希校验的 \texttt{app/dist/} 静态目录，随后在本地环回地址 \texttt{127.0.0.1} 上拉起多线程 HTTP 服务器，确保验收环境无需安装任何第三方 Web 框架即可一键运行。
-
-\begin{lstlisting}[language=Python, caption={app/launch.py 纯标准库快照构建触发与本地环回 HTTP 托管实现}]
+\begin{lstlisting}[language=Python, caption={app/launch.py 构建与本地服务}]
 def main():
     p = argparse.ArgumentParser(description='启动模型行为分析课程系统')
     p.add_argument('--port', type=int, default=8765)
@@ -354,11 +268,11 @@ def main():
         server.server_close()
 \end{lstlisting}
 
-\section{全仓文档相对链接与交付物完备性静态核验器}
+\subsection{文档链接与交付物检查}
 
-脚本 \texttt{scripts/system/check\_coursework.py} 遍历全仓 15 份核心 Markdown 文档，解析全部相对路径与章节锚点（共 185 处），同时核对课程指导书原件与前端内置副本的 SHA-256 字节一致性，防止文档重排后留下失效死链。
+脚本 \texttt{scripts/system/check\_coursework.py} 遍历 15 份 Markdown 说明文档，检查其中 185 处相对链接与锚点，并核对课程指导书原件与前端内置副本的 SHA-256 是否一致。
 
-\begin{lstlisting}[language=Python, caption={scripts/system/check\_coursework.py 交付物、PDF 水化状态与锚点链接校验核心逻辑}]
+\begin{lstlisting}[language=Python, caption={scripts/system/check\_coursework.py 交付物与链接检查}]
 for relative in [*DOCUMENTS, *REQUIRED]:
     path = ROOT / relative
     if not path.exists():

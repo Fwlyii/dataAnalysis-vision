@@ -1,0 +1,18 @@
+\documentclass[tikz,border=3pt]{standalone}
+\input{diagram-style}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[cpu=24mm, minimum height=15mm] (plan) at (0,0) {\nt{写入计划文件}{题目、参数、种子\\与条件，并算摘要}};
+  \node[csk=24mm, minimum height=15mm] (lock) at (32,0) {\nt{加文件锁}{防止两个进程\\同时写入}};
+  \node[csk=24mm, minimum height=15mm] (resume) at (64,0) {\nt{断点续跑}{只执行\\$\mathcal U_{\text{计划}}\setminus\mathcal U_{\text{完成}}$}};
+  \node[cor=24mm, minimum height=15mm] (call) at (96,0) {\nt{调用模型接口}{记录起止时间\\与状态码}};
+  \node[cgr=24mm, minimum height=15mm] (save) at (128,0) {\nt{追加写入 JSONL}{每条响应都带\\计划摘要}};
+  \node[n=36mm, minimum height=15mm] (retry) at (96,-25) {\nt{可恢复错误：退避重试}{HTTP 429 / 502 / 504\\带随机抖动的指数退避}};
+  \node[sink=30mm, minimum height=15mm] (seal) at (134,-25) {\wnt{采集结束：封存}{登记 SHA-256 并设为只读\\清洗只在副本上进行}};
+  \draw[a] (plan) -- (lock); \draw[a] (lock) -- (resume); \draw[a] (resume) -- (call); \draw[a] (call) -- node[lab, above] {成功} (save);
+  \draw[a] ($(call.south)+(-4,0)$) -- node[lab, left] {失败} ($(retry.north)+(-4,0)$);
+  \draw[a] ($(retry.north)+(4,0)$) -- node[lab, right] {重试} ($(call.south)+(4,0)$);
+  \draw[a] (save.south) -- (save.south |- seal.north);
+  \node[lab, anchor=west, text width=80mm, align=left] at (-13,-25) {每次尝试（包括失败的尝试）都留下一条记录，\\它们后来直接成为探索台的“请求时间线”与“重试路径树”。};
+\end{tikzpicture}
+\end{document}

@@ -1,19 +1,13 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=3pt]{standalone}
 \input{diagram-style}
 \begin{document}
-\begin{tikzpicture}[node distance=5.5mm and 5mm]
-  \node[na, minimum width=65mm] (spec) {\nt{阶段零：四人联合冻结接口契约}{21列 snake\_case 字典 $\cdot$ 4份前端 JSON 快照}};
-  \node[n, minimum width=30mm, below left=6.5mm and -15mm of spec] (m1) {\ttl{数据与统计分支}\\[1.5pt]\sub{清洗归并 / 聚类重采样}};
-  \node[n, minimum width=30mm, below right=6.5mm and -15mm of spec] (m2) {\ttl{协议与评测分支}\\[1.5pt]\sub{AST-v2 / 双层防泄漏}};
-  \node[n, minimum width=30mm, below=5.5mm of m1] (m3) {\ttl{原生可视化分支}\\[1.5pt]\sub{五球七图 / 四库工作台}};
-  \node[n, minimum width=30mm, below=5.5mm of m2] (m4) {\ttl{质量与文档分支}\\[1.5pt]\sub{指纹互锁 / 浏览器验收}};
-  \node[na, minimum width=65mm, below=38mm of spec] (gate) {\nt{主干合流守门（main）}{185处链接检查 + 33项单测 + 41项浏览器断言}};
-
-  \draw[a] (spec.south) -- ++(0,-2.8mm) -| (m1.north);
-  \draw[a] (spec.south) -- ++(0,-2.8mm) -| (m2.north);
-  \draw[a] (m1) -- (m3);
-  \draw[a] (m2) -- (m4);
-  \draw[a] (m3.south) -- (m3.south |- gate.north);
-  \draw[a] (m4.south) -- (m4.south |- gate.north);
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[na=96mm] (spec) at (48,26) {\nt{第一步：约定数据接口}{21 个字段及类型 · 缺失值写法 · 前端快照结构}};
+  \node[n=21mm] (b1) at (6,9) {\nt{数据与统计}{清洗 · 区间估计}};
+  \node[n=21mm] (b2) at (34,9) {\nt{实验与评测}{采集 · 沙箱评测}};
+  \node[n=21mm] (b3) at (62,9) {\nt{可视化前端}{主站 · 探索台}};
+  \node[n=21mm] (b4) at (90,9) {\nt{测试与文档}{回归测试 · 报告}};
+  \node[na=96mm] (gate) at (48,-8) {\nt{合并前检查}{链接与数据一致性检查 · 单元测试 · 浏览器回归 · 交叉复核}};
+  \foreach \i in {1,...,4} { \draw[a] (spec.south -| b\i) -- (b\i); \draw[a] (b\i) -- (gate.north -| b\i); }
 \end{tikzpicture}
 \end{document}

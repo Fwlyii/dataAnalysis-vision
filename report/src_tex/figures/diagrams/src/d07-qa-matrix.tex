@@ -1,17 +1,17 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=3pt]{standalone}
 \input{diagram-style}
 \begin{document}
-\begin{tikzpicture}[node distance=5mm and 6mm]
-  \node[na, minimum width=32mm] (t1) {\nt{交付结构与链接校验}{check\_coursework.py}};
-  \node[n, minimum width=32mm, right=of t1] (t2) {\nt{科研指纹与保护校验}{check\_reconstruction.py}};
-  \node[n, minimum width=32mm, right=of t2] (t3) {\nt{协议与分析单元测试}{test\_repair\_v2\_*.py}};
-
-  \node[na, minimum width=48mm, below=8mm of t1, xshift=18mm] (t4) {\nt{主页面全链路浏览器回归}{zhiwei.mjs (29项断言 + 无障碍审计)}};
-  \node[na, minimum width=48mm, right=6mm of t4] (t5) {\nt{五球入口与多视口回归}{zhiwei-gate.mjs (12项断言 + 5种视口)}};
-
-  \draw[a] (t1) -- (t2);
-  \draw[a] (t2) -- (t3);
-  \draw[a] (t1.south) -- ++(0,-0.35) -| (t4.north);
-  \draw[a] (t3.south) -- ++(0,-0.35) -| (t5.north);
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[csk=34mm] (c1) at (0,0) {\nt{交付物与链接检查}{185 处相对链接与锚点}};
+  \node[cor=34mm] (c2) at (42,0) {\nt{数据与图稿一致性}{SHA-256 摘要比对}};
+  \node[cgr=34mm] (c3) at (84,0) {\nt{协议单元测试}{9 个测试模块}};
+  \node[cpu=58mm] (b1) at (17,-20) {\nt{主站浏览器回归}{29 项断言 · 数值误差 $\le 0.05$ · 无障碍扫描}};
+  \node[cpu=46mm] (b2) at (80,-20) {\nt{首页与多视口回归}{12 项断言 · 5 种视口 · 键盘导航}};
+  \node[cmg=58mm] (b3) at (17,-38) {\nt{探索台巡检}{93 个路由与筛选状态 · 四库渲染 · CSV / SVG 导出}};
+  \draw[a] (c1.south) -- ++(0,-4) -| (b1.north);
+  \draw[a] (c2.south) -- ++(0,-4) -| (b1.north);
+  \draw[a] (c3.south) -- ++(0,-4) -| (b2.north);
+  \draw[a] (b1) -- (b3);
+  \node[lab, anchor=west] at (50,-38) {静态检查 → 单元测试 → 浏览器回归，\\三层由快到慢、由局部到整体};
 \end{tikzpicture}
 \end{document}

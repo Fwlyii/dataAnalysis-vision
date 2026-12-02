@@ -1,0 +1,57 @@
+% 预览用替身：仅在缺少 xeCJK 的沙箱环境中生成预览 PDF，本地完整 TeX Live 不需要本文件。
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{xeCJK}[2026/11/25 sandbox preview shim]
+\DeclareOption*{}\ProcessOptions\relax
+\RequirePackage{fontspec}
+\RequirePackage{xparse}
+\makeatletter
+\input load-unicode-xetex-classes.tex
+\XeTeXcharclass"2018=2 \XeTeXcharclass"201C=2
+\XeTeXcharclass"2019=3 \XeTeXcharclass"201D=3
+\XeTeXcharclass"2014=1 \XeTeXcharclass"2026=1 \XeTeXcharclass"00B7=1
+\XeTeXlinebreaklocale "zh"
+\XeTeXlinebreakskip = 0pt plus 1pt minus 0.1pt
+\newfontfamily\shim@serif{Noto Serif CJK SC}[BoldFont={Noto Serif CJK SC Bold},ItalicFont={Noto Serif CJK SC},BoldItalicFont={Noto Serif CJK SC Bold}]
+{\shim@serif\xdef\shim@fam@serif{\f@family}}
+\newfontfamily\shim@sans{Noto Sans CJK SC}[BoldFont={Noto Sans CJK SC Bold},ItalicFont={Noto Sans CJK SC},BoldItalicFont={Noto Sans CJK SC Bold}]
+{\shim@sans\xdef\shim@fam@sans{\f@family}}
+\normalfont
+\def\shim@pick#1{\def\shim@tmp{#1}\@tfor\shim@k:={Hei}{hei}{Sans}{sans}\do{%
+  \expandafter\shim@instr\expandafter{\shim@k}{#1}}}
+\newif\ifshim@sans
+\def\shim@instr#1#2{\def\shim@a##1#1##2\@nil{\def\shim@b{##2}\ifx\shim@b\@empty\else\shim@sanstrue\fi}\shim@a#2#1\@nil}
+\def\shim@resolve#1{\shim@sansfalse\shim@pick{#1}\ifshim@sans\let\shim@res\shim@fam@sans\else\let\shim@res\shim@fam@serif\fi}
+\let\shim@cjk@rm\shim@fam@serif
+\let\shim@cjk@sf\shim@fam@sans
+\let\shim@cjk@tt\shim@fam@serif
+\NewDocumentCommand\setCJKmainfont{O{} m O{}}{\shim@resolve{#2}\let\shim@cjk@rm\shim@res}
+\NewDocumentCommand\setCJKsansfont{O{} m O{}}{\shim@resolve{#2}\let\shim@cjk@sf\shim@res}
+\NewDocumentCommand\setCJKmonofont{O{} m O{}}{\shim@resolve{#2}\let\shim@cjk@tt\shim@res}
+\NewDocumentCommand\setCJKfamilyfont{m O{} m O{}}{\shim@resolve{#3}\expandafter\let\csname shim@cjkfam@#1\endcsname\shim@res}
+\let\shim@explicit\@empty
+\DeclareRobustCommand\CJKfamily[1]{\expandafter\let\expandafter\shim@explicit\csname shim@cjkfam@#1\endcsname}
+\newcommand\xeCJKsetup[1]{}
+\def\shim@latin{\rmdefault}
+\def\shim@tocjk{%
+  \ifx\f@family\shim@fam@serif\else\ifx\f@family\shim@fam@sans\else\edef\shim@latin{\f@family}\fi\fi
+  \ifx\shim@explicit\@empty
+    \edef\shim@t{\shim@latin}\edef\shim@u{\sfdefault}%
+    \ifx\shim@t\shim@u \let\shim@target\shim@cjk@sf
+    \else\edef\shim@u{\ttdefault}\ifx\shim@t\shim@u \let\shim@target\shim@cjk@tt\else\let\shim@target\shim@cjk@rm\fi\fi
+  \else\let\shim@target\shim@explicit\fi
+  \fontfamily{\shim@target}\selectfont}
+\def\shim@tolatin{\ifx\f@family\shim@fam@serif\fontfamily{\shim@latin}\selectfont\else\ifx\f@family\shim@fam@sans\fontfamily{\shim@latin}\selectfont\fi\fi}
+\def\shim@ecglue{\hskip 0.2em plus 0.08em minus 0.04em\relax}
+\XeTeXinterchartokenstate=1
+\@tfor\shim@c:={1}{2}{3}\do{%
+  \XeTeXinterchartoks 0 \shim@c = {\shim@tocjk}%
+  \XeTeXinterchartoks 4095 \shim@c = {\shim@tocjk}%
+  \XeTeXinterchartoks \shim@c\space 0 = {\shim@tolatin}%
+  \XeTeXinterchartoks \shim@c\space 4095 = {\shim@tolatin}}
+\XeTeXinterchartoks 0 1 = {\shim@ecglue\shim@tocjk}
+\XeTeXinterchartoks 1 0 = {\shim@tolatin\shim@ecglue}
+% 在“中文标点之后接西文”“西文之后接中文左标点”处补上可断行的零宽胶（xeCJK 会自动处理）
+\XeTeXinterchartoks 3 0 = {\shim@tolatin\hskip 0pt plus 0.06em\relax}
+\XeTeXinterchartoks 0 2 = {\hskip 0pt plus 0.06em\relax\shim@tocjk}
+\makeatother
+\endinput

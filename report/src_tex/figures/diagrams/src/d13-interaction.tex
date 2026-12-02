@@ -1,0 +1,22 @@
+\documentclass[tikz,border=3pt]{standalone}
+\input{diagram-style}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[cpu=34mm, minimum height=24mm] (L1) at (0,0) {\ttl{概览层}\\[2pt]\sub{主站五屏\\第四屏七幅核心图版\\探索台 13 类视图}};
+  \node[cor=34mm, minimum height=24mm] (L2) at (48,0) {\ttl{筛选层}\\[2pt]\sub{模型 / 题库 / 提示切换器\\评分口径与 Pass@$K$ 切换\\散点图二维框选 $\mathcal W$}};
+  \node[cgr=34mm, minimum height=24mm] (L3) at (96,0) {\ttl{细节层}\\[2pt]\sub{数据表弹窗\\记录面板与提示原文\\逐轮代码差异抽屉}};
+  \draw[a, {Stealth[length=2.3mm, width=1.9mm, round]}-{Stealth[length=2.3mm, width=1.9mm, round]}] (L1) -- (L2);
+  \draw[a, {Stealth[length=2.3mm, width=1.9mm, round]}-{Stealth[length=2.3mm, width=1.9mm, round]}] (L2) -- (L3);
+  \node[sink=134mm] (S) at (48,-27) {\wnt{共享状态\ \ $\Sigma=(\text{数据集},\ \text{题库},\ \text{提示},\ \text{模型子集},\ K,\ \mathcal W)$}{与网址查询串一一对应：任何一次探索都能通过链接复现}};
+  \foreach \n in {L1,L2,L3} {
+    \draw[a] ($(\n.south)+(-5,0)$) -- ($(\n.south |- S.north)+(-5,0)$);
+    \draw[aa] ($(\n.south |- S.north)+(5,0)$) -- ($(\n.south)+(5,0)$);
+  }
+  \node[lab, anchor=east] at (-6.5,-17.3) {交互只修改 $\Sigma$};
+  \node[lab, anchor=west, text=zwpurple!70!black] at (6.5,-17.3) {由 $\Sigma$ 统一重绘};
+  \node[lab] at (24,3.6) {缩放\\筛选}; \node[lab] at (72,3.6) {下钻\\返回};
+  \node[lab, anchor=north] at (0,-34.5) {T1 比较 \ T2 识别依赖};
+  \node[lab, anchor=north] at (48,-34.5) {T2 识别依赖 \ T3 发现异常};
+  \node[lab, anchor=north] at (96,-34.5) {T4 溯源 \ T5 核验};
+\end{tikzpicture}
+\end{document}

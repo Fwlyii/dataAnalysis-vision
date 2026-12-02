@@ -1,66 +1,63 @@
 \chapter{小组分工}\label{part:team}
 
-\section{平权协作模式与“契约先行”工程规范}
+本项目为小组项目，指导书要求 4～5 人。我们小组四人，按课程设计的完整流程分工，每人主导一块，同时参与其他模块的联调与复核。本章说明成员分工（\ref{sec:team-roles} 节）、协作约定（\ref{sec:team-collab} 节）、项目推进的六个阶段（\ref{sec:team-stages} 节）与生成式 AI 的使用范围（\ref{sec:ai-usage} 节），第六章的问题与讨论也按项目阶段组织。
 
-\Needspace{15\baselineskip}
-\begin{wrapfigure}{r}{0.48\linewidth}
-\vspace{-6pt}
-\centering
-\includegraphics[width=\linewidth]{\detokenize{figures/diagrams/d09-collab-git.pdf}}
-\caption{四人“契约先行”并行分支与合流守门机制}
-\label{fig:collab-git}
-\vspace{-8pt}
+\section{成员分工}\label{sec:team-roles}
+
+工作按数据流向分为实验与评测、数据与统计、可视化前端、测试与文档四块，每人主导一块，括号中是对应的指导书评分项。
+
+
+\paragraph{李承文（3024232129）\quad 实验设计与代码修复评测}设计证据位置扫描与代码修复实验的协议，实现沙箱评测与公开、保留测试的隔离，负责构建流程中的数据一致性校验和主站的配对比较卡（研究问题与选题、数据采集与伦理、代码与可复现性）。
+
+\paragraph{仲禹潼（3024244140）\quad 数据清洗与统计推断}制定 21 个字段的统一规范并完成缺失值审计，实现按题聚类的 Bootstrap 推断，负责主站五屏布局与探索台整合（数据清洗与分类、指标计算与分析）。
+
+\paragraph{范文丽（3024244438）\quad 提示策略分析与主站图表}完成中文作答与极端限长两项分析及案例溯源，实现主站核心图版与代码差异抽屉，整理数据字典（可视化质量、洞察与案例）。
+
+\paragraph{赵紫怡（3024244137）\quad 评分修正、导航入口与测试}参与代码生成评分流程的改写，实现首页导航入口与键盘操作，编写浏览器回归测试，负责报告排版（系统功能与交互、文档与答辩）。
+
+
+\section{协作方式}\label{sec:team-collab}
+
+\begin{wrapfigure}[13]{r}{0.48\linewidth}
+  \vspace{-10pt}
+  \centering
+  \includegraphics[width=\linewidth]{\detokenize{figures/diagrams/d09-collab-git.pdf}}
+  \caption{先约定接口、再分支并行、最后检查合并的协作流程}
+  \label{fig:collab-git}
+  \vspace{-6pt}
 \end{wrapfigure}
 
-本课程设计由李承文、仲禹潼、范文丽、赵紫怡四名同班同学合作完成。在项目启动会上，我们复盘了以往课程大作业容易出现的协作脱节问题——如果负责跑数据的同学随意改了 CSV 列名，或者负责写前端页面的同学为了省事直接在 JavaScript 里手填几个估算百分比，到了答辩前夕往往会出现“报告里的数、统计表里的数和网页上画出来的图三边对不上”的混乱局面。
+四个人同时改清洗脚本、统计代码、页面和报告，最容易出的问题是同一个数字在不同地方对不上。小组为此定了三条约定（图~\ref{fig:collab-git}）。第一是\textbf{接口先行}，写代码之前，用两天时间对照指导书确定各层之间的数据接口，包括清洗层输出的 21 个字段及其类型、缺失值的表示方式，以及统计层导出给前端的 JSON 快照结构。接口定下来之后，四个人在各自负责的目录中并行开发，互不等待。第二是\textbf{数字可追溯}，前端不手写任何统计数值，页面上的每个数字都要能追溯到离线脚本导出的 CSV 或 JSON 文件。第三是\textbf{合入前复核}，修改统计口径或图表后，提交者先在本地通过链接与数据一致性检查，再由另一名成员复核后合入主分支。
 
-为了从源头避开这个坑，我们采取了\textbf{“不设虚名组长、数据契约先行、模块独立分支、交叉测试合流”}的平权协作方式（见图~\ref{fig:collab-git}）。在真正动手写业务代码之前，四个人先花两天时间集中核对了课程指导书第 1 至第 8 页的全部评分细则，把后端清洗层向统计层输出的 21 列 \texttt{snake\_case} 字段类型、缺失值表示规则，以及统计层向前端页面导出的四份核心只读快照（\texttt{summary.json}、\texttt{research-charts.json}、\texttt{research-content.json} 与 \texttt{code-feedback-extension.json}）的键名结构全部敲定并写入校验脚本。只要上下游严格遵守这份数据契约，四名成员就能在各自负责的子目录内高效率并行推进，而不会互相阻塞进度。
+\section{推进过程}\label{sec:team-stages}
 
-在日常代码合流时，团队依托 Git 分支与仓库自带的静态守门脚本进行管理。每次修改统计口径、图表生成脚本或前端交互模块后，提交者必须在本地跑通 \texttt{scripts/system/check\_coursework.py} 的相对链接与文件完整性检查，并由另一名成员在独立终端复核无误后再并入 \texttt{main} 主干。我们内部立下一条硬规矩：\emph{前端任何视图组件严禁硬编码未经离线脚本复算的实验统计值}，所有展示数字必须可由 \texttt{reports/} 下的 CSV 或 JSON 快照溯源。
+项目按指导书给出的“采集、清洗、分析、可视化表达”流程分六个阶段推进（图~\ref{fig:roadmap}）。下面逐一说明各阶段对应的指导书要求、主要产出与负责人，第六章遇到的问题也按这六个阶段归类。
 
-\section{四阶段研发演进与协同里程碑}
-
-回顾整个课设周期，小组的工程重心经历了四次清晰的迭代跃升，每一阶段都伴随着真实问题的暴露与集体攻关：
-
-\paragraph{第一阶段：多任务基线采集与异构日志归并}四人首先分头整理并核验了数学与多选推理（\texttt{GSM8K}、\texttt{MATH500}、\texttt{MMLU-Pro}）、开放域多文档问答（\texttt{NQ-Open}）以及单轮多采样代码生成（\texttt{CodePromptEval}）的原始响应日志。针对不同采集脚本输出的字段名差异与时间戳时区混乱问题，仲禹潼牵头编写了统一归并流水线，李承文设计了实验域隔离的 SHA-256 题号伪匿名函数，范文丽与赵紫怡则分别完成了推理源评分抽检与代码生成初版沙箱测试排错。
-
-\paragraph{第二阶段：评分器 v2 重写与两项专题补充实验}在对初版结果做探索性分析时，我们发现了三处必须补强的研究缺口：一是代码生成初版评测器把类方法的缩进和常见标准库导入误判成了语法错误，赵紫怡与李承文随即基于 Python \texttt{ast} 标准库重写了 \texttt{target-function-ast-v2} 规范化提取器，精准剔除了沙箱环境不兼容的 \texttt{T149} 题目；二是早期文档问答只有首、中、尾三个粗粒度位置点，难以刻画完整的 U 型曲线，小组遂补充采集了 20 篇文档下 9 个精细位置的对照实验（3,600 条物理响应）；三是历史代码修复记录缺少全轮次强保留测试隔离，李承文主导设计并跑通了 164 题 $\times$ 2 模型 $\times$ 3 初稿 $\times$ 6 反馈臂 $\times$ 4 轮次的补充实验（24,600 条物理响应），彻底消除了公开测试与隐藏强测试混用的隐患。
-
-\paragraph{第三阶段：双模式可视化系统构建与“知微”主站重构}在可视化实现上，团队最初构建了浅色科研工作台（现保留为 \texttt{explore.html} 与 \texttt{legacy.html}），集成 Vega-Lite、D3.js、Plotly.js 与 ECharts 完成了 44 幅科学图表与刷选联动功能。但在组内试讲演练时，我们感觉直接把几十张高密度科研图平铺在首页会让初次接触项目的读者抓不住主线。于是，赵紫怡设计实现了极具辨识度的“五球时空光晕”开场入口（\texttt{zhiwei-gate.js}），仲禹潼重构了五屏渐进式响应式布局，范文丽则用原生 JavaScript 手写了零外部依赖的七大核心 SVG 图版与代码行级 Diff 抽屉（\texttt{zhiwei.js}），实现了“主站讲透故事脉络、工作台支撑深度自由钻取”的有机结合。
-
-\paragraph{第四阶段：全链路防漂移互锁与多视口回归交付}收尾阶段，四人合力搭建了 SHA-256 数据快照互锁脚本与双套件 Playwright + \texttt{axe-core} 无头浏览器回归测试，在桌面宽屏、笔记本、平板与手机竖横屏等多种视口下逐一排查文字截断、水平滚动溢出与键盘焦点丢失问题，最终整理出答辩幻灯片、精简案例报告与本份完整课程报告。
-
-\section{成员核心职责与工作量概览}
-
-四名成员在数据工程、统计分析、前端交互与自动化测试四个核心板块中各有侧重又紧密交叉。表~\ref{tab:team-summary} 简要归纳了每位成员的主导模块与代表性工程产出；更细粒度的目录级代码行数分解（全仓 37,534 行）与测试验收清单请参阅附录~\ref{app:environment} 与附录~\ref{app:validation}。
-
-\begin{table}[!htbp]
+\begin{figure}[!htb]
 \centering
-\caption{小组成员主导模块与核心工程贡献概览}\label{tab:team-summary}
-\ReportTableStyle
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X@{}}
-\toprule
-\textbf{姓名} & \textbf{学号} & \textbf{主要负责方向} & \textbf{代表性实现模块与实证产出} \\
-\midrule
-李承文 & 3024232129 & 实验协议、代码修复评测与构建防漂移 & 主导 9 位置文档问答与 \texttt{code\_repair\_v2} 六臂隔离协议；实现双层沙箱评测、配对比较卡交互及 \texttt{build\_web\_app.py} 指纹互锁管线。 \\
-\addlinespace[2pt]
-仲禹潼 & 3024244140 & 清洗管道、Bootstrap 推断与多入口整合 & 构建 21 列统一匿名特征表与缺失值审计脚本；实现 5,000 次按题聚类重采样；主导五屏响应式布局及 \texttt{explore.html} 四库工作台整合。 \\
-\addlinespace[2pt]
-范文丽 & 3024244438 & 提示词效应剖析、原生 SVG 引擎与案例库 & 完成中文模板提分机制与极限限长反弹案例溯源；手写 \texttt{zhiwei.js} 原生 SVG 渲染器、OKLCH 配色映射、代码 Diff 抽屉与数据字典。 \\
-\addlinespace[2pt]
-赵紫怡 & 3024244137 & AST 评分修正、五球无障碍入口与回归测试 & 参与研发 \texttt{target-function-ast-v2} 函数规范化抽取；独立实现 \texttt{zhiwei-gate.js} 五球入口与全键盘导航；编写 Playwright 双套件回归与报告排版。 \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\includegraphics[width=0.93\linewidth]{\detokenize{figures/diagrams/d01-roadmap.pdf}}
+\caption{项目的六个阶段及各阶段产出}
+\label{fig:roadmap}
+\end{figure}
 
-在实际开发过程中，每当遇到棘手的跨层问题——例如第四屏图版 III 的代码生成气泡置信区间需要从原始逐题记录重新导出，或者手机端 $390\times 844$ 视口下需要协调 CSS 流式降级与 SVG 字号裁剪——相关模块的同学都会围坐在一起联调代码、现场比对浏览器控制台输出，确保每一处细节都在理解透彻的基础上落地。
+\paragraph{阶段一\quad 确定问题}对应指导书的“明确研究问题”与自定义方向的五项说明。全组一起确定五个研究问题与预期、四类任务和各层之间的数据接口。
 
-\section{跨模块联调与典型口径对齐实例}
+\paragraph{阶段二\quad 采集数据}对应“数据来源与采集要求”。五项实验共采集 267,610 条响应，保留采集日志与计划文件。李承文负责实验协议与沙箱评测。
 
-在并行开发过程中，四人并非各写各的、最后简单拼凑，而是围绕“数据口径绝对一致”开展了三次关键的跨模块集中联调：
+\paragraph{阶段三\quad 清洗数据}对应“数据整合”与“清洗与匿名化”。产出 21 个字段的统一特征表、缺失审计、评分口径校正、匿名快照与数据字典。仲禹潼负责字段规范与缺失审计，赵紫怡负责代码评分流程，范文丽整理数据字典。
 
-\paragraph{实例一：代码生成简洁分步置信区间的源表溯源联调}在合流第四屏图版 III（17 组跨任务 \texttt{BeConcise} 气泡散点）时，负责前端绘图的范文丽发现早期汇总表里只存了推理与文档问答的差值区间，缺少代码生成三个模型点的 95\% 题簇区间。负责清洗与统计的仲禹潼、李承文随即联合编写了独立脚本 \texttt{scripts/analysis/derive\_concise\_ci.py}，直接从压缩包 \texttt{code-features.json.gz} 的 89,745 条逐样本评测记录中按 193 个题簇重跑 5,000 次配对抽样，把精确算出的区间导出至前端快照，彻底杜绝了手填近似区间。
+\paragraph{阶段四\quad 统计分析}对应“分类与指标计算”和“探索性分析”。完成行为分类、题目层面的指标与区间，绘制 45 幅统计图。仲禹潼负责 Bootstrap 推断，范文丽负责中文作答与极端限长分析。
 
-\paragraph{实例二：工作台 400 行位置切片与主站 9 位置剖面的分工边界梳理}在整合浅色探索工作台（\texttt{explore.html}）与新主站（\texttt{index.html}）时，赵紫怡在编写无头浏览器断言脚本过程中注意到：工作台“位置矩阵”点击单元格会打开 400 条匹配记录（源自基线实验中同一模型、同一提示在 10 篇与 20 篇两档条件下的 $200\times 2$ 次回答），而主站图版 VI 展示的是固定 20 篇文档与 \texttt{NoCoT} 的 9 位置精细扫描（每位置 200 条）。四人专门核对了提示文案与弹窗副标题，在两处界面分别写明各自对应的实验批次与样本分母，并在浏览器测试中加入行数精确断言（CSV 导出严格为含表头 401 行）。
+\paragraph{阶段五\quad 开发系统}对应产出要求的选项 B 与可视化要求。完成入口、主站五屏与七幅图版、探索台 13 类视图和图册。范文丽负责核心图版，仲禹潼负责布局与探索台，赵紫怡负责导航入口，李承文负责配对比较卡。
 
-\paragraph{实例三：全站模型专属色标与无障碍对比度统一校准}早期不同成员各自画图时，Matplotlib 脚本与网页 CSS 曾使用过略有出入的蓝绿色号。在第三阶段合流时，团队统一锁定了 \texttt{palette.css} 与 \texttt{zhiwei.js} 的四模型标准色值，并由赵紫怡运行 \texttt{axe-core} 无障碍色彩对比度扫描，逐一调亮深空背景上的次级说明文字明度，直到桌面与手机视口下的严重对比度违例清零。
+\paragraph{阶段六\quad 测试交付}对应提交成果与评分要求。完成回归测试、README、答辩材料与本报告。赵紫怡负责回归测试与排版，李承文负责数据一致性校验。
+
+\section{生成式 AI 的使用说明}\label{sec:ai-usage}
+
+按指导书第十一部分的要求，说明本项目使用生成式 AI 的范围：
+\begin{itemize}
+  \item \textbf{使用的工具}\quad 主要使用 OpenAI GPT-6.1。
+  \item \textbf{用于哪些环节}\quad 辅助可视分析系统的界面设计，以及报告文字的打磨与润色。
+  \item \textbf{由小组成员自主完成的部分}\quad 课题的研究问题设计、实验方案设计与可视化方案设计，均由小组成员自主构思。数据采集、清洗、统计分析与全部结论也由小组成员完成并逐项核对，\textbf{小组成员能够解释提交的全部代码与结论}。
+\end{itemize}
+实验中受测的四个模型（Qwen2.5-7B、Qwen3-8B、DeepSeek Flash、HY4 preview）是研究对象，它们的调用属于实验本身，不属于辅助工具。

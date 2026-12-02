@@ -1,11 +1,190 @@
 \chapter{实验过程}\label{part:process}
 
-本章按照小组实际推进课设的工程顺序，依次记录多任务采集方案设计、异构日志清洗与评分修正、同题配对统计推断与五项核心发现验证、“知微”双模式可视交互前端实现，以及静态快照防漂移构建与全链路自动化回归测试。为了保持正文阅读节奏紧凑，大篇幅的提示词原文全表、21 列字段定义表及分模型完整统计明细统一归入附录备查。
+本章按数据的流向记录实验过程，包括实验设计（\ref{sec:design} 节）、数据采集（\ref{sec:collection} 节）、清洗与行为分类（\ref{sec:cleaning} 节）和指标与统计方法（\ref{sec:methods} 节），实验结果在第~\ref{part:conclusions} 章报告。
 
-\input{body/sections/collection}
+\section{实验设计}\label{sec:design}
+
+\subsection{组内对照与样本规模}
+
+一次普通的对话里，题目、模型、提示和随机性同时在变，很难说清结果由哪个因素造成。所以实验采用\textbf{组内对照设计}：
+\begin{itemize}
+  \item \textbf{同题对照}\quad 同一道题在每个条件下都被作答，可以在题目层面配对比较。
+  \item \textbf{单一变量}\quad 除被操控的维度外，题目文本、采样参数、输出上限与评分规则全部固定。
+  \item \textbf{完全交叉}\quad 每项实验都是若干因子的完全交叉。
+\end{itemize}
+记实验 $e$ 的全部调用为 $\mathcal U_e$，其规模即各因子水平数之积：
+\begin{align}
+|\mathcal U_{\text{推理}}| &= \underbrace{4}_{\text{模型}}\times\underbrace{3}_{\text{题库}}\times\underbrace{200}_{\text{题}}\times\underbrace{31}_{\text{提示}} = 74{,}400, \label{eq:n-reason}\\
+|\mathcal U_{\text{问答}}| &= 2\times 200\times\big(\underbrace{31\times 2\times 3}_{\text{提示}\times\text{文档数}\times\text{位置}}+\underbrace{1}_{\text{闭卷}}\big) = 74{,}800, \label{eq:n-docqa}\\
+|\mathcal U_{\text{位置}}| &= 2\times 200\times\underbrace{9}_{\text{位置}} = 3{,}600, \label{eq:n-pos}\\
+|\mathcal U_{\text{生成}}| &= 3\times 194\times 31\times\underbrace{5}_{\text{独立样本}} = 90{,}210, \label{eq:n-codegen}\\
+|\mathcal U_{\text{修复}}| &= 2\times 164\times\underbrace{3}_{\text{初稿}}\times\big(\underbrace{1}_{\text{初稿}}+\underbrace{6}_{\text{反馈}}\times\underbrace{4}_{\text{轮次}}\big) = 24{,}600. \label{eq:n-repair}
+\end{align}
+五项合计 267,610 条响应（图~\ref{fig:composition}），设计细节见表~\ref{tab:exp-matrix}。指导书要求总消息数不少于 150 条、至少设计 2～3 个不同任务，本项目覆盖推理与选择、多文档问答、代码生成、代码修复四类任务。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.96\linewidth]{\detokenize{figures/charts/f-composition.pdf}}
+\caption{五项实验的响应数与因子结构（数据：采集清单；预实验不参与结论）}
+\label{fig:composition}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+\caption{五项实验的设计、采样参数与样本规模}\label{tab:exp-matrix}
+\ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{2.85cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.0cm}>{\raggedleft\arraybackslash}p{1.25cm}@{}}
+\toprule
+\textbf{实验} & \textbf{任务与题量} & \textbf{受测模型} & \textbf{操控变量} & \textbf{采样参数} & \textbf{响应数} \\
+\midrule
+推理与选择 & GSM8K、MATH500、MMLU-Pro 数学子集，各 200 题 & 全部 4 个 & 31 种提示策略 & 温度 0；上限 800 & 74,400 \\
+多文档问答 & NQ-Open，200 题 & Qwen2.5、Qwen3 & 31 种提示 $\times$ 文档数 $\times$ 位置，另设闭卷 & 温度 0；上限 800 & 74,800 \\
+证据位置扫描 & NQ-Open，200 题 & Qwen2.5、Qwen3 & 位置 9 档；20 篇文档，\texttt{NoCoT} & 温度 0；上限 800 & 3,600 \\
+代码生成 & CodePromptEval\newline 194 题 & DeepSeek、Qwen2.5、Qwen3 & 31 种提示；每条件采样 5 次 & 温度 0.2；上限 2,048 & 90,210 \\
+代码修复 & HumanEval+ Mini\newline 164 题 & Qwen2.5、Qwen3 & 6 种反馈 $\times$ 4 轮；每题 3 份初稿 & 温度 0.2；上限 2,048 & 24,600 \\
+\midrule
+合计 & & & & & 267,610 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{任务与受测模型}
+
+\paragraph{任务与题库}四类任务的题目来源如下。推理与选择方面，GSM8K~\cite{cobbe2021}（步骤不多的应用题）、MATH500~\cite{hendrycks2021,lightman2024}（竞赛数学）与 MMLU-Pro~\cite{wang2024mmlupro} 数学子集（最多十个选项的选择题），每个题库以种子 91 抽取 200 题。多文档问答方面，题目来自 NQ-Open~\cite{kwiatkowski2019,lee2019}，检索段落取自“中间迷失”研究的公开数据~\cite{liu2024lost}，每题 10 或 20 篇，只有一篇含答案。另设一个不提供文档的闭卷条件，用来确认模型不能只凭记忆作答。代码生成方面，从 CodePromptEval~\cite{khojah2025}（源自 CoderEval~\cite{yu2024codereval}）选取 194 道 Python 函数任务，按外部依赖分为独立函数、标准库、第三方包、类内、文件内与跨文件工程六个层级。代码修复方面，使用 HumanEval+ Mini~\cite{liu2023evalplus,chen2021codex} 的全部 164 题。
+
+\paragraph{输出上限}推理与问答的输出上限为 800 Token。这个上限对 GSM8K 足够，\texttt{DefaultCoT} 下四个模型的截断率都不超过 0.5\%，对 MATH500 和 MMLU-Pro 的长推导则偏紧，截断率分别为 22.0\%～31.5\% 与 12.0\%～29.5\%。同一个上限在不同题库上松紧不同，正好可以用来观察输出预算对结果的影响，它对结论的限制在第~\ref{sec:limitations} 节讨论。
+
+\paragraph{受测模型}四个模型分属两类架构（表~\ref{tab:models}），各模型的额外思考模式都已关闭，以统一推理预算。稠密模型是Qwen2.5-7B-Instruct 与 Qwen3-8B，生成每个 Token 都使用全部参数。二者是同一系列相邻的两代，参数量接近，可以用来看换代之后结论是否沿用。稀疏混合专家模型是DeepSeek Flash 与 HY4 preview，总参数与实际激活参数相差一个数量级以上。
+
+\begin{table}[H]
+\centering
+\caption{四个受测模型的架构、参数规模与参与的实验}\label{tab:models}
+\ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{模型} & \textbf{架构} & \textbf{总参数 / 激活参数} & \textbf{参与的实验} \\
+\midrule
+Qwen2.5-7B-Instruct & 稠密 & 7.61B / 7.61B & 全部五项实验 \\
+Qwen3-8B & 稠密 & 8.2B / 8.2B & 全部五项实验 \\
+DeepSeek Flash & 稀疏混合专家 & 约 552B / 8–16B & 推理与选择、代码生成 \\
+HY4 preview & 稀疏混合专家 & 约 770B / 49B & 推理与选择 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+涉及参数量的比较只在两个稠密模型之间进行（图~\ref{fig:scale-boundary}a）。两个点不足以推断规模规律，图中只列出两者在三个题库上的准确率。四个模型一起比较时，横轴用实测的平均输出 Token（图~\ref{fig:scale-boundary}b）。在 \texttt{DefaultCoT} 下，DeepSeek Flash 在三个题库上都以较短的输出取得较高的准确率，HY4 preview 与 Qwen3-8B 在 MATH500 和 MMLU-Pro 上输出接近 500 Token，截断较多。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=1.0\linewidth]{\detokenize{figures/charts/b-model-compare.pdf}}
+\caption{两种模型比较方式：参数量只在两个稠密模型之间比较（a），四个模型以实测输出长度为横轴比较（b）（\texttt{DefaultCoT}，每点 200 题）}
+\label{fig:scale-boundary}
+\end{figure}
+证据布局与执行反馈两个维度的实验只在两个稠密模型上进行，用来考察换代前后的差异。
+
+\subsection{操控变量}
+
+\paragraph{输出要求}提示集沿用 Lee 等人研究思维链压缩时使用的 31 种提示~\cite{lee2025token}，按要求的性质分为四族，全部原文见附录表~\ref{tab:app-b-prompts31}。同一族内的提示只在一个参数上不同，例如词数上限族只改变上限的数值：
+
+\begin{itemize}
+  \item \textbf{回答组织（6 种）}\quad \texttt{NoCoT}、\texttt{DefaultCoT}、\texttt{BeConcise} 与 \texttt{StepLimit(1/2/5)}，例如 “Think step by step before answering.”，用于 RQ1。
+  \item \textbf{作答语言（5 种）}\quad \texttt{ChineseCoT} 及其 10、50、100、500 字的限长变体，例如 “Respond in Chinese.”，用于 RQ2。
+  \item \textbf{长度预算（15 种）}\quad 词数上限 7 档、字母上限 4 档、Token 上限 4 档，例如 “Only use 10 words for your answer.”，用于 RQ1 与 RQ3。
+  \item \textbf{表达格式（5 种）}\quad 项目符号、缩写、不规范语法、去掉空格换行、只用数字，例如 “Only use bullet points.”，用于 RQ3 与稳健性检查。
+\end{itemize}
+
+多文档问答中，涉及位置的比较只使用其中 19 种提示，称为“19 种常规提示”。它们不含中文作答族、三种最严的长度上限与四种改变书写形式的提示，以免答案匹配受语言与格式的影响，31 种提示的完整结果见附录~\ref{app:stats}。
+
+\paragraph{证据布局}多文档问答把唯一含答案的文档放在首部、中部或尾部，文档总数 $D$ 取 10 或 20。证据位置扫描则固定 $D=20$ 与 \texttt{NoCoT}，把含答案文档依次放在第 $k\in\{1,3,5,8,10,13,15,18,20\}$ 位，不同位置之间只有段落顺序不同，提示的其余字符都一样。
+
+\paragraph{执行反馈}六种条件大致按提供给模型的信息量递增：除独立重采样每轮只重新给出原题外，其余五种都在上一轮代码之后附加同一段复查指令，区别仅在于是否附带、附带哪些公开测试的执行结果。
+
+\begin{itemize}
+  \item \textbf{独立重采样}\quad 只给原题，不含上一轮代码，相当于重新生成一次。
+  \item \textbf{自行检查}\quad 给原题与上一轮代码，要求对照题意复查，不给测试结果。
+  \item \textbf{仅通过状态}\quad 另加公开测试的结果，只有 \texttt{PASS} 或 \texttt{FAIL}。
+  \item \textbf{错误定位诊断}\quad 另加异常类型、出错阶段与报错行号，不含测试输入与期望输出。
+  \item \textbf{单个失败反例}\quad 另加第一个未通过用例的输入、期望输出与实际输出。
+  \item \textbf{多个失败反例}\quad 另加至多 3 个失败用例，以及通过数的摘要。
+\end{itemize}
+前两种没有执行信号，后四种有。
+\subsection{代码修复的两层测试与预实验}
+
+代码修复实验把测试分为两层（图~\ref{fig:repair-protocol}）。公开测试共 1,570 个用例，只用来生成给模型看的反馈。保留测试共 122,459 个用例，只用来评分，模型始终看不到。
+记第 $i$ 条轨迹的原题为 $x_i$，第 $r$ 轮的代码为 $y_{i,r}$，它在公开测试与保留测试上是否全部通过分别记为 $E^{\text{pub}}_{i,r}$ 与 $E^{\text{hold}}_{i,r}$（取值 0 或 1）。协议可以写成
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.80\linewidth]{\detokenize{figures/diagrams/d05-repair-protocol.pdf}}
+\caption{代码修复实验协议：共享初稿、六种反馈条件与两层测试}
+\label{fig:repair-protocol}
+\end{figure}
+
+\begin{equation}\label{eq:two-tier}
+y_{i,r+1}=\operatorname{LLM}_m\!\left(x_i,\ y_{i,r},\ g_f\!\left(E^{\text{pub}}_{i,r}\right)\right),\qquad Z_{i,r}=E^{\text{hold}}_{i,r},
+\end{equation}
+其中 $g_f$ 是反馈条件 $f$ 的消息构造函数。反馈只依赖公开测试，得分只依赖保留测试。如果反馈中泄漏了评分用例，“修复”可能只是针对这些用例的拼凑，通过率会被系统性高估，两层隔离就是为了排除这种偏差。
+
+实现上，$g_f$ 只能读取白名单字段，单元测试会把带标记字符串的保留测试结果传入 $g_f$，确认标记不会出现在反馈中。六种条件共用同一批初稿，每个模型为每道题生成 3 份初稿，共 492 条轨迹。评测在受限沙箱中进行，单进程内存上限 768\,MB，保留测试总限时 300 秒。
+
+\paragraph{预实验与协议修订}\label{sec:pilot}正式实验之前，我们在同样的 164 道题上做过一次预实验，两个模型、每题一份初稿，比较独立重采样、自行检查、仅通过状态与具体失败反例四种策略，共 $2\times164\times(1+4\times4)=5{,}576$ 条响应。预实验结果的方向与后来的正式实验一致（图~\ref{fig:pilot}a、b），具体失败反例使 Qwen3-8B 的通过率逐轮上升，第 4 轮达到 141/164，自行检查与独立重采样几乎没有提高。图~\ref{fig:pilot}c 还显示，如果代码首次通过公开测试就停止修改，每题累计 Token 可减少约 65\%～77\%。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-pilot.pdf}}
+\caption{预实验：四种反馈策略下第 0～4 轮的通过率（a、b）与提前停止的开销（c）（数据：代码修复预实验，每条曲线 164 题）}
+\label{fig:pilot}
+\end{figure}
+
+复查协议时，我们发现预实验有两个问题，一是反馈所用的测试与评分所用的测试没有完全分开，二是每题只有一份初稿，初稿的偶然性无法与反馈的作用区分。
+所以预实验只用来确定协议，不参与任何结论，正式实验相应做了四项修订，为此重新采集了 24,600 条响应（预实验为 5,576 条）。公开测试只用于反馈，强保留测试只用于评分，并有单元测试防止泄漏。每题的初稿由 1 份增至 3 份，六种条件共用。反馈条件由 4 种增至 6 种，新增错误定位诊断与多个失败反例，用来区分“定位”与“反例”两类信息。保留测试从只在终稿运行改为第 0～4 轮逐轮运行，可以计算逐轮增量与公开—保留差距。“提前停止”能否省开销，在正式实验中用逐轮的保留测试结果重新检验（第~\ref{sec:finding5} 节）。
+
+
+\section{数据采集}\label{sec:collection}
+
+\subsection{采集规范与流程}
+
+采集协议逐条落实了指导书的九条采集提示。研究问题与预期先于采集确定，每项实验只服务于一个问题。原始响应以追加方式写入 JSONL，采集结束后登记 SHA-256 摘要并设为只读，清洗只在副本上进行。每个批次都写入清单，记录模型版本、温度、输出上限、系统提示、任务说明与采集代码的摘要。同一实验内所有条件共享同一题集与采样参数，任务编号、条件与样本序号在写入时就作为记录键，不需要事后补标。
+
+匿名化、数据字典、原始与派生字段的区分，以及失败案例的保留，也都按指导书执行。API 密钥、请求头与本机路径在发布前删除，题号哈希化。21 个字段逐一说明含义、来源与缺失原因（附录~\ref{app:db}）。输出形态、结果状态与错误类型在分析阶段由规则生成，单独成列，不改写原始字段。全部重试、截断、提取失败与环境排除记录都保留下来，它们本身就是分析对象。
+
+
+批量采集持续了数天，期间会遇到接口限流（HTTP 429）、网关超时（HTTP 502/504）与网络中断。采集器用四个机制保证数据完整、不重复（图~\ref{fig:collect-flow}）：
+\begin{itemize}
+  \item \textbf{计划先行}\quad 发出第一条请求之前，把题目列表、模型参数、随机种子与条件写入计划文件并计算摘要，此后每条响应都必须带有相同的摘要才会被分析脚本接受。
+  \item \textbf{文件锁}\quad 启动时加锁，防止两个进程同时写入。
+  \item \textbf{断点续采}\quad 中断后重新运行时，先读出已完成的调用集合，只执行剩余部分，不会重复计费，也不会重复记录。
+  \item \textbf{退避重试}\quad 遇到可恢复的错误时，按带随机抖动的指数退避重试。
+\end{itemize}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.98\linewidth]{\detokenize{figures/diagrams/d15-collect-flow.pdf}}
+\caption{采集器的流程：计划文件、断点续跑、退避重试与封存}
+\label{fig:collect-flow}
+\end{figure}
+
+每次尝试的起止时间、状态码与重试次数都被保留。以代码修复实验为例，24,600 条响应共对应 25,079 次 HTTP 尝试，其中 479 次是重试（约占 1.9\%），最终没有一条计划内的响应缺失。这些记录保存在采集日志中，可以逐条追查。
+
+
+
+\subsection{留存、匿名化与数据字典}
+
+原始响应只读留存。对外发布之前，脚本做两步匿名化，删除 API 密钥、服务商请求头与本机路径，并把原始题号替换为带实验前缀的哈希键：
+\begin{equation}\label{eq:anon}
+\operatorname{key}(e,q)=\operatorname{trunc}_{96}\!\left(\operatorname{SHA256}\left(e\ \|\ \text{“|”}\ \|\ \mathrm{id}_q\right)\right),
+\end{equation}
+即取摘要的前 96 位（24 个十六进制字符）。加上实验前缀 $e$ 后，同一道题在不同实验中得到不同的键，公开数据无法跨实验关联，而同一实验内同一道题的键相同，配对关系仍然保留。
+
+统一特征表有 21 个字段，分为四组，完整说明见附录表~\ref{tab:app-a-dict21}。标识字段 5 个（\texttt{record\_id}、\texttt{experiment\_id}、\texttt{model\_id}、\texttt{benchmark}、\texttt{question\_key}），采集时写入，题号经式~\eqref{eq:anon} 哈希。条件字段 7 个，记录提示、文档数、证据位置、独立样本序号、修改轮次、反馈类型与父记录键，父记录键用于还原修改轨迹。调用字段 6 个，记录时间、输入与输出 Token、延迟、停止原因与是否截断，由接口返回，其中 \texttt{is\_truncated} 由停止原因派生。评分字段 3 个，记录指标名、指标值与环境排除标记。定义~\ref{def:call} 的三个观测量对应 \texttt{metric\_value}、\texttt{output\_tokens} 与 \texttt{is\_truncated}，定义~\ref{def:condition} 的三个维度对应提示、位置与反馈三组条件字段。
+
+
+\paragraph{数据来源与伦理}本项目对照指导书的伦理要求做了以下处理：
+\begin{itemize}
+  \item 只使用公开基准题与模型接口，不涉及他人的聊天记录，不需要知情同意。
+  \item 全部题目来源都注明了出处，采集时记录了各平台当次的计费条目，并遵守其使用条款。
+  \item 系统对外只提供数值特征与少量经人工核查的示例片段，不公开完整的原始回答。
+\end{itemize}
+
 \input{body/sections/cleaning}
-\input{body/sections/analysis}
-\input{body/sections/visualization}
-\input{body/sections/data-pipeline-contracts}
-\input{body/sections/technical-challenges}
-\input{body/sections/validation-testing}
+\input{body/sections/methods}
+

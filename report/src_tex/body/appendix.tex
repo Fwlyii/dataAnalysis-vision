@@ -1,19 +1,39 @@
 \appendix
+\let\ReportTableStyle\ReportTableStyleCompact
 \renewcommand{\chaptername}{附录\thechapter}
 \titleformat{\chapter}{\centering\fontsize{18bp}{21.6bp}\selectfont\bfseries}{附录\thechapter}{0.8em}{}
 \renewcommand{\thefigure}{\Alph{chapter}-\arabic{figure}}
 \renewcommand{\thetable}{\Alph{chapter}-\arabic{table}}
 \renewcommand{\thelstlisting}{\Alph{chapter}-\arabic{lstlisting}}
+% 附录在目录中只列到附录标题
+\addtocontents{toc}{\protect\setcounter{tocdepth}{0}}
 
 \begingroup
 \setlength{\parfillskip}{0pt plus 0.82\linewidth}
+
+\chapter{数据与实验配置}\label{app:data}
+
+本附录是第四章的补充，\ref{app:db} 节给出统一特征表与各实验清洗表的完整定义和缺失审计，\ref{app:prompts} 节给出 31 种提示的原文、反馈条件与各实验的配置参数。
+
 \input{body/appendix/app-a-data-dict}
 \input{body/appendix/app-b-prompts}
-\input{body/appendix/app-c-code}
-\input{body/appendix/app-d-cases}
-\input{body/appendix/app-e-evidence}
+
+\chapter{统计方法与完整结果}\label{app:analysis}
+
+本附录是第四、五章的补充。\ref{app:vizspec} 节是完整符号表与绘图规范，\ref{app:stats} 节是正文结论所依据的完整统计表，\ref{app:atlas} 节是预实验与补充分析。
+
+\input{body/appendix/app-vizspec}
 \input{body/appendix/app-f-stats}
-\input{body/appendix/app-g-environment}
-\input{body/appendix/app-h-validation}
 \input{body/appendix/app-i-atlas}
+
+\input{body/appendix/app-d-cases}
+
+\chapter{系统实现与运行记录}\label{app:system}
+
+本附录是第三章的补充，依次给出运行环境与模块清单（\ref{app:environment} 节）、核心源码（\ref{app:code} 节）、运行与测试记录（\ref{app:validation} 节）以及系统截图（\ref{app:evidence} 节）。
+
+\input{body/appendix/app-g-environment}
+\input{body/appendix/app-c-code}
+\input{body/appendix/app-h-validation}
+\input{body/appendix/app-e-evidence}
 \endgroup

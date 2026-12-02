@@ -30,13 +30,23 @@
 	\renewcommand{\thelstlisting}{\arabic{chapter}-\arabic{lstlisting}}
 	\pagestyle{fancy}
 	\titleformat{\chapter}{\centering\fontsize{18bp}{21.6bp}\selectfont\bfseries}{\chaptername}{0pt}{}
+	% 各章连续排版，避免章末留下大片空白
+	\titleclass{\chapter}{straight}
+	\titlespacing*{\chapter}{0pt}{20pt}{14pt}
+	\let\ReportChapter\chapter
+	\renewcommand{\chapter}{\Needspace{10\baselineskip}\ReportChapter}
+	\let\ReportSection\section
+	\renewcommand{\section}{\Needspace{6\baselineskip}\ReportSection}
+	\let\ReportSubsection\subsection
+	\renewcommand{\subsection}{\Needspace{5\baselineskip}\ReportSubsection}
 
-	\include{body/part1-purpose}
-	\include{body/part2-team}
-	\include{body/part3-project}
-	\include{body/part4-process}
-	\include{body/part5-conclusions}
-	\include{body/part6-experience}
-	\include{body/appendix}
+	\input{body/part1-purpose}
+	\input{body/part2-team}
+	\input{body/part3-project}
+	\input{body/part4-process}
+	\input{body/part5-conclusions}
+	\input{body/part6-experience}
+	\input{body/references}
+	\input{body/appendix}
 
 \end{document}

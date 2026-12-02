@@ -1,0 +1,8 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{newtxmath}[2026/11/25 sandbox preview shim -> txfonts math]
+\DeclareOption*{}\ProcessOptions\relax
+\let\shim@rm\rmdefault\let\shim@sf\sfdefault\let\shim@tt\ttdefault
+\RequirePackage{txfonts}
+\let\rmdefault\shim@rm\let\sfdefault\shim@sf\let\ttdefault\shim@tt
+\AtBeginDocument{\DeclareSymbolFont{operators}{OT1}{txr}{m}{n}\SetSymbolFont{operators}{bold}{OT1}{txr}{bx}{n}}
+\endinput

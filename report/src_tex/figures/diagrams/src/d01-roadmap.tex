@@ -1,18 +1,13 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=3pt]{standalone}
 \input{diagram-style}
 \begin{document}
-\begin{tikzpicture}[node distance=9mm and 11mm]
-  \node[na, minimum width=32mm] (s1) {\nt{一、选题与研究设计}{明确5条问题与3类任务}};
-  \node[n, minimum width=32mm, right=of s1] (s2) {\nt{二、多任务数据采集}{5组原实验 + 1组补充采集}};
-  \node[n, minimum width=32mm, right=of s2] (s3) {\nt{三、清洗与匿名化}{21列统一Schema与脱敏}};
-  \node[n, minimum width=32mm, below=of s3] (s4) {\nt{四、统计与可视化}{5000次Bootstrap与7大SVG}};
-  \node[n, minimum width=32mm, left=of s4] (s5) {\nt{五、知微交互系统}{五球入口+五屏联动+案例}};
-  \node[na, minimum width=32mm, left=of s5] (s6) {\nt{六、自动化验收}{29+12项浏览器QA与报告}};
-
-  \draw[a] (s1) -- node[g, above] {协议} (s2);
-  \draw[a] (s2) -- node[g, above] {原始冻结} (s3);
-  \draw[a] (s3) -- node[g, right] {匿名特征} (s4);
-  \draw[a] (s4) -- node[g, above] {静态快照} (s5);
-  \draw[a] (s5) -- node[g, above] {全链路测试} (s6);
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[na=24mm] (s1) at (0,0) {\nt{1\ \ 确定问题}{5 个问题与 4 类任务}};
+  \node[n=24mm] (s2) at (27,0) {\nt{2\ \ 实验与采集}{5 项实验 · 26.8 万条}};
+  \node[n=24mm] (s3) at (54,0) {\nt{3\ \ 清洗与校正}{统一字段 · 评分口径}};
+  \node[n=24mm] (s4) at (81,0) {\nt{4\ \ 统计与绘图}{区间估计 · 统计图}};
+  \node[n=24mm] (s5) at (108,0) {\nt{5\ \ 开发系统}{主站与探索台}};
+  \node[na=24mm] (s6) at (135,0) {\nt{6\ \ 测试与报告}{回归测试 · 答辩材料}};
+  \foreach \i/\j in {1/2,2/3,3/4,4/5,5/6} { \draw[a] (s\i) -- (s\j); }
 \end{tikzpicture}
 \end{document}

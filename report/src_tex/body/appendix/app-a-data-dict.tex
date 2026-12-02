@@ -1,22 +1,22 @@
-\chapter{统一数据字典、分实验表结构与质量审计}\label{app:db}
+\section{数据字典}\label{app:db}
 
-本附录集中收录“知微”系统底层数据管道的字段定义、分实验派生宽表结构以及 21 列统一匿名特征表的逐字段缺失率精确审计结果，供查阅与复算核对。
+本节收录统一特征表 21 个字段的完整定义、各实验清洗表的结构与逐字段的缺失审计结果。九条采集规范的落实方式见正文 \ref{sec:collection} 节，全部采集数据的构成见正文图~\ref{fig:composition}，图中的“代码修复预实验”不参与正文结论。
 
-\section{统一匿名特征表 21 列完整定义}
+\subsection{统一特征表的 21 个字段}
 
-统一特征表 \texttt{data/processed/all\_records.csv.gz} 收纳原五项实验共 248,586 条唯一物理响应。表内严格执行空单元格表示 \texttt{null}、布尔值统一小写 \texttt{true/false}、时间戳归一化为标准 UTC ISO-8601 格式的存储规范，具体字段说明见表~\ref{tab:app-a-dict21}。
+统一特征表 \texttt{data/processed/all\_records.csv.gz} 收录推理与选择、多文档问答、证据位置扫描、代码生成四项实验以及代码修复预实验，共 248,586 条响应；代码修复实验的 24,600 条响应按同一字段规范单独存放于 \texttt{unified-records.csv.gz}。表内空单元格表示 \texttt{null}，布尔值统一为小写 \texttt{true/false}，时间戳统一为 UTC ISO-8601 格式，字段说明见表~\ref{tab:app-a-dict21}。
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \ReportTableStyle
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}p{4.3cm}@{}}
 \caption{统一匿名特征表（\texttt{all\_records.csv.gz}）21 列字段字典}\label{tab:app-a-dict21}\\
 \toprule
-\textbf{字段名} & \textbf{数据类型} & \textbf{物理含义与量纲说明} & \textbf{允许空值条件与填充禁令} \\
+\textbf{字段名} & \textbf{数据类型} & \textbf{含义与单位} & \textbf{允许为空的情况} \\
 \midrule
 \endfirsthead
 \multicolumn{4}{@{}l}{\fontsize{10bp}{12bp}\selectfont 表~\ref{tab:app-a-dict21}（续）：统一匿名特征表字段字典} \\
 \toprule
-\textbf{字段名} & \textbf{数据类型} & \textbf{物理含义与量纲说明} & \textbf{允许空值条件与填充禁令} \\
+\textbf{字段名} & \textbf{数据类型} & \textbf{含义与单位} & \textbf{允许为空的情况} \\
 \midrule
 \endhead
 \bottomrule
@@ -41,47 +41,40 @@
 \texttt{independent\_sample} & \texttt{integer/null} & 同条件低温独立重复采样序号（$1\dots 5$） & 仅代码生成适用，非修改轮次 \\
 \texttt{revision\_round} & \texttt{integer/null} & 相对共享初稿的代码修改轮次（初稿记 0，后续 $1\dots 4$） & 非代码修复任务固定为 \texttt{null} \\
 \texttt{feedback\_type} & \texttt{category/null} & 反馈类别（初稿、重采样、自检、状态、诊断、反例） & 非代码修复任务固定为 \texttt{null} \\
-\texttt{parent\_record\_key} & \texttt{string/null} & 上一轮父物理响应的伪匿名键，用于还原修改树 & 初稿（第 0 轮）及单轮任务为 \texttt{null} \\
+\texttt{parent\_record\_key} & \texttt{string/null} & 上一轮（父）响应的伪匿名键，用于还原修改树 & 初稿（第 0 轮）及单轮任务为 \texttt{null} \\
 \end{longtable}}
 
-\section{六类分实验派生宽表与血缘映射规范}
+\subsection{各实验清洗表的结构}
 
-除 21 列匿名总表外，仓库在 \texttt{data/processed/} 与 \texttt{reports/code\_repair\_extension/} 下保留了各实验方向的专属清洗表，用于支撑细粒度错误诊断与多判分规则对比，各表规模、列数与校验摘要见表~\ref{tab:app-a-tables}。图~\ref{fig:app-a-docpos-base} 给出了基于文档问答分实验宽表绘制的 10 篇与 20 篇基线位置概览图，直观展示了宽表多指标列对位置衰减分析的支撑作用。
+除统一特征表外，仓库还保留了各实验自己的清洗表，用于细粒度的错误诊断和多套评分对比，各表的规模与列数见表~\ref{tab:app-a-tables}。
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \begin{table}[!htbp]
 \centering
-\caption{各实验方向派生清洗表规模、专有扩展列与 SHA-256 前缀核对表}\label{tab:app-a-tables}
+\caption{各实验清洗表的规模与专有字段}\label{tab:app-a-tables}
 \ReportTableStyle
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.65cm} >{\raggedleft\arraybackslash}p{1.55cm} >{\raggedleft\arraybackslash}p{0.95cm} >{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}X@{}}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm} >{\raggedleft\arraybackslash}p{1.6cm} >{\raggedleft\arraybackslash}p{1.0cm} >{\raggedright\arraybackslash}X@{}}
 \toprule
-\textbf{实验批次标识} & \textbf{物理行数} & \textbf{列数} & \textbf{SHA-256 前 12 位} & \textbf{关键专有分析字段} \\
+\textbf{实验标识} & \textbf{行数} & \textbf{列数} & \textbf{关键专有分析字段} \\
 \midrule
-\texttt{reasoning} & 74,400 & 32 & \texttt{de273b88c9e6} & \texttt{latency\_seconds, returned\_model\_name, source\_file, source\_record\_hash} \\
-\texttt{document\_qa} & 74,800 & 46 & \texttt{cc745a84a87d} & \texttt{output\_tokens, total\_tokens, output\_whitespace\_words, output\_characters} \\
-\texttt{code\_generation} & 90,210 & 21 & \texttt{96bd1e2989a9} & \texttt{finish\_reason, scorer, function\_name, source\_file} \\
-\texttt{document\_positions} & 3,600 & 22 & \texttt{351fcf6a7f11} & \texttt{strict\_final\_em, paper\_firstline, full\_response\_contains, is\_truncated} \\
-\texttt{code\_repair} & 5,576 & 24 & \texttt{2930938a5532} & \texttt{full\_pass, diagnostic\_error\_json, evaluation\_seconds, sandboxed} \\
-\texttt{code\_repair\_v2} & 24,600 & 26 & \texttt{extension-v2} & \texttt{shared\_seed\_id, load\_failed, blocked\_cases, executed\_failed\_cases} \\
+\texttt{reasoning} & 74,400 & 32 & \texttt{latency\_seconds, returned\_model\_name, source\_file, source\_record\_hash} \\
+\texttt{document\_qa} & 74,800 & 46 & \texttt{output\_tokens, total\_tokens, output\_whitespace\_words, output\_characters} \\
+\texttt{code\_generation} & 90,210 & 21 & \texttt{finish\_reason, scorer, function\_name, source\_file} \\
+\texttt{document\_positions} & 3,600 & 22 & \texttt{strict\_final\_em, paper\_firstline, full\_response\_contains, is\_truncated} \\
+\texttt{code\_repair}（预实验） & 5,576 & 24 & \texttt{full\_pass, diagnostic\_error\_json, evaluation\_seconds, sandboxed} \\
+\texttt{code\_repair\_v2} & 24,600 & 26 & \texttt{shared\_seed\_id, load\_failed, blocked\_cases, executed\_failed\_cases} \\
 \bottomrule
 \end{tabularx}
 \end{table}}
 
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=0.90\linewidth]{\detokenize{figures/charts/base-04_document_qa_position.pdf}}
-\caption{基于文档问答 46 列宽表导出的双模型多文档规模位置基线对比图}
-\label{fig:app-a-docpos-base}
-\end{figure}
+\subsection{逐字段缺失审计}
 
-\section{五类实验逐字段缺失数量与成因审计明细}
-
-清洗流水线执行完毕后，质量检查脚本自动生成 \texttt{data/quality/missingness.csv}（共 $5\times 21 = 105$ 项审计单元）。为方便快速核对非零缺失与结构性留空字段，表~\ref{tab:app-a-missing} 按实验方向完整列出了全部存在缺失或部分留空的审计项及其处置依据（其余未列出的必填元数据列如 \texttt{record\_id}、\texttt{model\_id}、\texttt{question\_key}、\texttt{metric\_name} 等在全部五类实验中缺失率均为严格的 0.00\%）。
+清洗完成后，质量检查脚本生成 \texttt{data/quality/missingness.csv}，共 $5\times 21 = 105$ 个审计单元。表~\ref{tab:app-a-missing} 列出其中存在缺失的全部审计项及处置依据（\texttt{code\_repair} 为预实验）；未列出的字段，如 \texttt{record\_id}、\texttt{model\_id}、\texttt{question\_key}、\texttt{metric\_name} 等，在全部实验中均无缺失。
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \ReportTableStyle
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{3.2cm} >{\raggedleft\arraybackslash}p{1.6cm} >{\raggedleft\arraybackslash}p{1.6cm} >{\raggedleft\arraybackslash}p{1.5cm} >{\raggedright\arraybackslash}p{3.5cm}@{}}
-\caption{统一特征表存在结构性空置或局部缺失的字段审计全表}\label{tab:app-a-missing}\\
+\caption{统一特征表中存在缺失的字段}\label{tab:app-a-missing}\\
 \toprule
 \textbf{实验方向} & \textbf{字段名} & \textbf{总记录数} & \textbf{空值条数} & \textbf{空值占比} & \textbf{审计判定与处置规则} \\
 \midrule

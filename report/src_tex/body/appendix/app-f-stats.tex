@@ -1,17 +1,17 @@
-\chapter{全维度实验统计结果与配对比较查阅全表}\label{app:stats}
+\section{完整统计表}\label{app:stats}
 
-本附录收录报告正文全部实验结论对应的底层完整统计汇总表，所有数值均由离线分析脚本直接从冻结数据集导出（零人工估算）。为方便按任务检索，依次排列推理三基准 31 策略全表、对数拟合与简洁压缩明细表、中文模板与词元遵从度表、多文档问答四标尺与九位置表、代码生成依赖分层与错误构成表，以及多轮代码修复逐轮轨迹与两两配对检验全表。
+本节收录正文结论所依据的完整统计表，数值均由分析脚本从保存的数据导出，依次为推理与选择题全表、对数拟合与简洁分步明细、中文作答与 Token 上限遵从、多文档问答与证据位置、代码生成与代码修复。
 
-\section{推理与选择题三基准 31 策略 $\times$ 四模型表现全表}
+\subsection{推理与选择题：31 种策略 $\times$ 4 个模型}
 
-表~\ref{tab:app-f-reasoning-93} 汇总了 \texttt{GSM8K}、\texttt{MATH500} 与 \texttt{MMLU-Pro} 三个基准（每格 200 道独立题目，合计 $93\times 4\times 200 = 74{,}400$ 条物理响应）在全部 31 种提示策略下的准确率与平均输出 Token（格式为“得分\% / 平均Token”）。
+表~\ref{tab:app-f-reasoning-93} 汇总了 GSM8K、MATH500 与 MMLU-Pro 在全部 31 种提示策略下的准确率与平均输出 Token（每格 200 题，合计 $93\times 4\times 200 = 74{,}400$ 条响应；格式为“得分\% / 平均 Token”）。
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \ReportTableStyle
 \fontsize{9.2bp}{11.4bp}\selectfont
 \setlength{\tabcolsep}{3.5pt}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.85cm} >{\raggedright\arraybackslash}p{2.95cm} >{\raggedleft\arraybackslash}p{2.35cm} >{\raggedleft\arraybackslash}p{2.35cm} >{\raggedleft\arraybackslash}p{2.35cm} >{\raggedleft\arraybackslash}p{2.35cm}@{}}
-\caption{推理三基准 31 策略下四模型准确率与平均输出 Token 全景查阅表（得分\% / Token）}\label{tab:app-f-reasoning-93}\\
+\caption{推理三基准 31 策略下四模型准确率与平均输出 Token 全表（得分\% / Token）}\label{tab:app-f-reasoning-93}\\
 \toprule
 \textbf{题库} & \textbf{提示策略} & \textbf{Qwen2.5-7B} & \textbf{Qwen3-8B} & \textbf{DeepSeek} & \textbf{HY4 preview} \\
 \midrule
@@ -118,14 +118,14 @@ MMLU-Pro & \texttt{WordLimit(5)} & 24.0\% / 4 & 63.0\% / 136 & 79.0\% / 33 & 83.
 MMLU-Pro & \texttt{WordLimit(50)} & 52.0\% / 40 & 68.5\% / 96 & 84.0\% / 67 & 89.5\% / 131 \\
 \end{longtable}}
 
-\section{输出预算对数回归诊断与 17 组温和简洁分步对照明细}
+\subsection{对数拟合参数与简洁分步明细}
 
-表~\ref{tab:app-f-logfit} 给出了四个模型在三大题库上分别针对全部 31 策略与 7 档词数预算拟合对数回归模型 $\widetilde{S} = \beta_0 + \beta_1 \ln(\overline{T})$ 的截距、对数斜率与决定系数 $R^2$；表~\ref{tab:app-f-concise17} 则列出跨三类任务共 17 组 \texttt{BeConcise} 相对 \texttt{DefaultCoT} 的输出压缩率与同题得分变化明细。
+表~\ref{tab:app-f-logfit} 给出四个模型在三个题库上分别对全部 31 种提示与 7 档词数上限拟合式~\eqref{eq:logfit} 所得的截距、斜率与决定系数 $R^2$；表~\ref{tab:app-f-concise17} 与图~\ref{fig:app-f-concise} 列出三类任务共 17 组 \texttt{BeConcise} 相对 \texttt{DefaultCoT} 的输出节省率与同题得分变化。
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \ReportTableStyle
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.45cm} >{\raggedright\arraybackslash}p{1.95cm} >{\raggedright\arraybackslash}p{2.2cm} >{\raggedleft\arraybackslash}p{1.2cm} >{\raggedleft\arraybackslash}p{1.95cm} >{\raggedleft\arraybackslash}p{1.95cm} >{\raggedleft\arraybackslash}p{1.7cm}@{}}
-\caption{推理预算对数回归模型 $\widetilde{S} = \beta_0 + \beta_1 \ln(\overline{T})$ 拟合参数诊断表}\label{tab:app-f-logfit}\\
+\caption{输出预算对数回归 $A=\beta_0+\beta_1\ln\bar T$ 的拟合参数}\label{tab:app-f-logfit}\\
 \toprule
 \textbf{受测模型} & \textbf{基准题库} & \textbf{策略范围} & \textbf{点数} & \textbf{截距 $\beta_0$} & \textbf{斜率 $\beta_1$} & \textbf{样本内 $R^2$} \\
 \midrule
@@ -193,9 +193,16 @@ Qwen3-8B & Code & 代码生成 (Pass@1) & 39.02\% & +1.55 \\
 \end{tabularx}
 \end{table}}
 
-\section{中文作答模板对比明细与名义词元软约束遵从度表}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\linewidth]{\detokenize{figures/charts/d-concise-labeled.pdf}}
+\caption{17 组 \texttt{BeConcise} 相对 \texttt{DefaultCoT} 的节省率与配对差值（编号见右侧列表）}
+\label{fig:app-f-concise}
+\end{figure}
 
-表~\ref{tab:app-f-chinese12} 给出了四模型在三题库上从 \texttt{DefaultCoT} 切换至 \texttt{ChineseCoT} 的输出开销、准确率及长度截断率完整对比；表~\ref{tab:app-f-tokcomp} 列出 \texttt{MATH500} 上四档 \texttt{TokenLimit} 的实测均值与超标比例。
+\subsection{中文作答与 Token 上限遵从}
+
+表~\ref{tab:app-f-chinese12} 给出四个模型在三个题库上从 \texttt{DefaultCoT} 切换至 \texttt{ChineseCoT} 的输出开销、准确率及长度截断率对比，表~\ref{tab:app-f-tokcomp} 列出 \texttt{MATH500} 上四档 \texttt{TokenLimit} 的实测均值与超标比例。
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \begin{table}[!htbp]
@@ -226,7 +233,7 @@ Qwen3-8B & MMLU-Pro & 570.3 / 355.6 & 37.7\% & 63.5\% / 73.5\% & +10.0 & 29.5\% 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \begin{table}[!htbp]
 \centering
-\caption{\texttt{MATH500} 上名义词元上限（\texttt{TokenLimit}）的实测输出均值、中位数与超标率}\label{tab:app-f-tokcomp}
+\caption{MATH500 上 \texttt{TokenLimit} 的名义上限与实测输出（均值、中位数、超限比例）}\label{tab:app-f-tokcomp}
 \ReportTableStyle
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.8cm} >{\raggedright\arraybackslash}p{2.5cm} >{\raggedleft\arraybackslash}p{1.6cm} >{\raggedleft\arraybackslash}p{2.2cm} >{\raggedleft\arraybackslash}p{2.2cm} >{\raggedleft\arraybackslash}X@{}}
 \toprule
@@ -252,15 +259,14 @@ Qwen3-8B & \texttt{TokenLimit(500)} & 500 & 470.2 & 392.0 & 42.0\% \\
 \end{tabularx}
 \end{table}}
 
-\section{多文档问答四标尺敏感性与九位置配对明细}
+\subsection{多文档问答与证据位置}
 
-图~\ref{fig:app-f-lim-pair} 展示了多文档问答中输出长度与准确率的关系及全策略截断分布；表~\ref{tab:app-f-docqa31} 完整列出两个 Qwen 模型在 31 种提示策略（每格 1,200 条响应，横跨 10/20 篇文档与首/中/尾三位置）下的四套判分指标与截断率；表~\ref{tab:app-f-pos9} 则给出 20 篇文档 9 位置精细扫描的配对置信区间全表。
+图~\ref{fig:app-f-lim-pair} 是多文档问答中输出长度与命中率的关系及各策略的截断率；按提示策略展开的全部位置条件见正文图~\ref{fig:position-heat}；表~\ref{tab:app-f-docqa31} 列出两个模型在 31 种提示策略下的四套评分与截断率（每格 1,200 条，涵盖 10/20 篇文档与首/中/尾三个位置）；表~\ref{tab:app-f-pos9} 与表~\ref{tab:app-f-docexp} 分别给出证据位置扫描结果，以及文档由 10 篇增至 20 篇时的变化。
 
 \begin{figure}[!htbp]
 \centering
-\subfigure[文档问答输出 Token 与命中率分布]{\includegraphics[width=0.485\linewidth]{\detokenize{figures/charts/lim-04-tokens-acc.pdf}}}\hfill
-\subfigure[31 种提示策略在文档问答上的截断率对比]{\includegraphics[width=0.485\linewidth]{\detokenize{figures/charts/lim-06-truncation.pdf}}}
-\caption{多文档问答任务的输出开销关系（左）与全策略截断行为诊断（右）}
+\includegraphics[width=1.0\linewidth]{\detokenize{figures/charts/d-docqa-prompts.pdf}}
+\caption{多文档问答中 31 种提示的输出长度与命中率（a）及截断率（b）（每格 1,200 条）}
 \label{fig:app-f-lim-pair}
 \end{figure}
 
@@ -348,7 +354,7 @@ Qwen3-8B & \texttt{WordLimit(50)} & 70.3\% & 40.4\% & 62.7\% & 70.5\% & 67 / 0.4
 {\setlength{\parfillskip}{0pt plus 1fil}
 \begin{table}[!htbp]
 \centering
-\caption{20 篇文档 9 位置精细扫描双模型命中率、95\% 聚类区间与同题配对优势表}\label{tab:app-f-pos9}
+\caption{证据位置扫描：两个模型在 9 个位置的命中率、95\% 区间与差值}\label{tab:app-f-pos9}
 \ReportTableStyle
 \begin{tabularx}{\linewidth}{@{}>{\raggedleft\arraybackslash}p{1.2cm} >{\raggedleft\arraybackslash}p{2.2cm} >{\raggedleft\arraybackslash}p{2.9cm} >{\raggedleft\arraybackslash}p{2.2cm} >{\raggedleft\arraybackslash}p{2.9cm} >{\raggedleft\arraybackslash}X@{}}
 \toprule
@@ -367,11 +373,10 @@ Qwen3-8B & \texttt{WordLimit(50)} & 70.3\% & 40.4\% & 62.7\% & 70.5\% & 67 / 0.4
 \end{tabularx}
 \end{table}}
 
-
 {\setlength{\parfillskip}{0pt plus 1fil}
 \begin{table}[!htbp]
 \centering
-\caption{文档问答上下文由 10 篇扩充至 20 篇时的同题配对命中率变化表（20 篇减 10 篇，200 题簇）}\label{tab:app-f-docexp}
+\caption{文档由 10 篇增至 20 篇时的同题命中率变化（20 篇减 10 篇，200 题）}\label{tab:app-f-docexp}
 \ReportTableStyle
 \fontsize{9.4bp}{11.6bp}\selectfont
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.1cm} >{\raggedright\arraybackslash}p{2.0cm} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{1.7cm} >{\raggedleft\arraybackslash}p{2.1cm} >{\raggedleft\arraybackslash}X@{}}
@@ -394,39 +399,47 @@ Qwen3-8B & \texttt{WordLimit(50)} & 70.3\% & 40.4\% & 62.7\% & 70.5\% & 67 / 0.4
 \end{tabularx}
 \end{table}}
 
-\section{代码生成依赖分层、采样多样性与细粒度错误构成表}
+\subsection{代码生成}
 
-图~\ref{fig:app-f-cg-pair} 给出了代码生成五次独立采样的边际饱和曲线与“输出长度—Pass@1”散点分布；表~\ref{tab:app-f-codedep} 与表~\ref{tab:app-f-codeerr} 分别列出 \texttt{CodePromptEval} 按外部依赖复杂度的分层通过率及 \texttt{DefaultCoT} 下的主要错误类型占比。
+图~\ref{fig:app-f-cg-pair} 给出 31 种提示的开销与通过率以及各依赖层级的通过率（三个模型的解题覆盖见正文图~\ref{fig:app-f-code-story}）；表~\ref{tab:app-f-codedep} 与表~\ref{tab:app-f-codeerr} 分别列出 \texttt{CodePromptEval} 六个依赖层级的通过率及 \texttt{DefaultCoT} 下的主要错误类型占比。
 
 \begin{figure}[!htbp]
 \centering
-\subfigure[独立采样 Pass@1 至 Pass@5 饱和曲线]{\includegraphics[width=0.485\linewidth]{\detokenize{figures/charts/cg-02-sampling-sat.pdf}}}\hfill
-\subfigure[93 个模型$\times$提示条件的 Token 与通过率分布]{\includegraphics[width=0.485\linewidth]{\detokenize{figures/charts/cg-06-tokens-pass1.pdf}}}
-\caption{代码生成任务的重复采样饱和特征（左）与长度—正确率非单调分布（右）}
+\includegraphics[width=1.0\linewidth]{\detokenize{figures/charts/d-code-prompts.pdf}}
+\caption{代码生成：31 种提示的开销与通过率（a）及各依赖层级的 Pass@1（b）（误差线为 95\% 区间）}
 \label{fig:app-f-cg-pair}
 \end{figure}
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \begin{table}[!htbp]
 \centering
-\caption{\texttt{CodePromptEval} 四个外部依赖复杂度层级下的分层通过率对照（全 31 策略均值）}\label{tab:app-f-codedep}
+\caption{\texttt{CodePromptEval} 六个依赖层级的通过率（31 种提示合计；“解出”指 155 次采样中至少通过一次的题数）}\label{tab:app-f-codedep}
 \ReportTableStyle
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{3.2cm} >{\raggedleft\arraybackslash}p{1.4cm} >{\raggedleft\arraybackslash}p{2.1cm} >{\raggedleft\arraybackslash}p{2.8cm} >{\raggedleft\arraybackslash}X@{}}
+\fontsize{9.6bp}{11.8bp}\selectfont
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}X >{\raggedleft\arraybackslash}p{1.0cm} >{\raggedleft\arraybackslash}p{1.6cm} >{\raggedleft\arraybackslash}p{2.9cm} >{\raggedleft\arraybackslash}p{1.6cm} >{\raggedleft\arraybackslash}p{1.0cm}@{}}
 \toprule
-\textbf{受测模型} & \textbf{依赖复杂度层级} & \textbf{题数} & \textbf{Pass@1} & \textbf{Pass@1 95\% CI} & \textbf{Pass@5} \\
+\textbf{模型} & \textbf{依赖层级} & \textbf{题数} & \textbf{Pass@1} & \textbf{Pass@1 95\% 区间} & \textbf{Pass@5} & \textbf{解出} \\
 \midrule
-DeepSeek Flash & 第三方包依赖 (External pkg) & 13 & 25.61\% & [6.5\%, 48.6\%] & 27.79\% \\
-DeepSeek Flash & 跨文件工程依赖 (Project) & 21 & 11.92\% & [0.3\%, 25.7\%] & 14.75\% \\
-DeepSeek Flash & 独立纯函数 (Self-contained) & 30 & 58.88\% & [43.4\%, 73.4\%] & 62.80\% \\
-DeepSeek Flash & 仅标准库依赖 (Stdlib) & 20 & 44.39\% & [26.1\%, 64.0\%] & 53.39\% \\
-Qwen2.5-7B & 第三方包依赖 (External pkg) & 13 & 17.77\% & [1.4\%, 35.7\%] & 20.84\% \\
-Qwen2.5-7B & 跨文件工程依赖 (Project) & 21 & 11.86\% & [0.8\%, 24.5\%] & 14.59\% \\
-Qwen2.5-7B & 独立纯函数 (Self-contained) & 30 & 41.25\% & [27.9\%, 54.8\%] & 46.34\% \\
-Qwen2.5-7B & 仅标准库依赖 (Stdlib) & 20 & 37.52\% & [21.8\%, 53.7\%] & 44.68\% \\
-Qwen3-8B & 第三方包依赖 (External pkg) & 13 & 16.58\% & [3.8\%, 32.7\%] & 22.08\% \\
-Qwen3-8B & 跨文件工程依赖 (Project) & 21 & 12.20\% & [2.2\%, 24.1\%] & 15.98\% \\
-Qwen3-8B & 独立纯函数 (Self-contained) & 30 & 38.30\% & [26.5\%, 50.3\%] & 48.49\% \\
-Qwen3-8B & 仅标准库依赖 (Stdlib) & 20 & 31.45\% & [17.4\%, 46.1\%] & 38.23\% \\
+DeepSeek Flash & 独立函数 & 30 & 58.88\% & [43.4\%, 73.4\%] & 62.80\% & 23 \\
+DeepSeek Flash & 仅依赖标准库 & 20 & 44.39\% & [26.1\%, 64.0\%] & 53.39\% & 14 \\
+DeepSeek Flash & 依赖第三方包 & 13 & 25.61\% & [6.5\%, 48.6\%] & 27.79\% & 5 \\
+DeepSeek Flash & 类内依赖 & 51 & 22.88\% & [13.0\%, 33.9\%] & 26.94\% & 23 \\
+DeepSeek Flash & 文件内依赖 & 58 & 24.61\% & [15.0\%, 34.7\%] & 30.20\% & 23 \\
+DeepSeek Flash & 跨文件工程依赖 & 21 & 11.92\% & [0.3\%, 25.7\%] & 14.75\% & 4 \\
+\addlinespace[2pt]
+Qwen2.5-7B & 独立函数 & 30 & 41.25\% & [27.9\%, 54.8\%] & 46.34\% & 23 \\
+Qwen2.5-7B & 仅依赖标准库 & 20 & 37.52\% & [21.8\%, 53.7\%] & 44.68\% & 12 \\
+Qwen2.5-7B & 依赖第三方包 & 13 & 17.77\% & [1.4\%, 35.7\%] & 20.84\% & 5 \\
+Qwen2.5-7B & 类内依赖 & 51 & 17.66\% & [9.5\%, 26.6\%] & 22.64\% & 20 \\
+Qwen2.5-7B & 文件内依赖 & 58 & 17.10\% & [9.6\%, 25.4\%] & 21.75\% & 20 \\
+Qwen2.5-7B & 跨文件工程依赖 & 21 & 11.86\% & [0.8\%, 24.5\%] & 14.59\% & 5 \\
+\addlinespace[2pt]
+Qwen3-8B & 独立函数 & 30 & 38.30\% & [26.5\%, 50.3\%] & 48.49\% & 23 \\
+Qwen3-8B & 仅依赖标准库 & 20 & 31.45\% & [17.4\%, 46.1\%] & 38.23\% & 12 \\
+Qwen3-8B & 依赖第三方包 & 13 & 16.58\% & [3.8\%, 32.7\%] & 22.08\% & 5 \\
+Qwen3-8B & 类内依赖 & 51 & 17.03\% & [9.3\%, 25.8\%] & 22.01\% & 18 \\
+Qwen3-8B & 文件内依赖 & 58 & 19.76\% & [11.8\%, 28.4\%] & 24.86\% & 23 \\
+Qwen3-8B & 跨文件工程依赖 & 21 & 12.20\% & [2.2\%, 24.1\%] & 15.98\% & 5 \\
 \bottomrule
 \end{tabularx}
 \end{table}}
@@ -459,8 +472,7 @@ Qwen3-8B & \texttt{key\_error} & 34 & 705 & 4.8\% & 3.5\% \\
 \end{tabularx}
 \end{table}}
 
-
-表~\ref{tab:app-f-codegen31} 进一步给出 \texttt{CodePromptEval} 全部 31 种提示策略在三个受测模型上的无偏 \texttt{Pass@1}、\texttt{Pass@5} 与平均输出 Token 完整查阅表（每格 193 道共同可评题 $\times$ 5 次独立采样 = 965 条可评响应，格式为“Pass@1 / Pass@5 / 均Token”）。
+表~\ref{tab:app-f-codegen31} 给出 \texttt{CodePromptEval} 全部 31 种提示策略在三个受测模型上的无偏 \texttt{Pass@1}、\texttt{Pass@5} 与平均输出 Token 全表（每格 193 道共同可评题 $\times$ 5 次独立采样 = 965 条可评响应，格式为“Pass@1 / Pass@5 / 均Token”）。
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \ReportTableStyle
@@ -512,15 +524,15 @@ Qwen3-8B & \texttt{key\_error} & 34 & 705 & 4.8\% & 3.5\% \\
 \texttt{WordLimit(50)} & 31.7\% / 35.8\% / 176 & 27.8\% / 33.2\% / 103 & 17.6\% / 24.4\% / 95 \\
 \end{longtable}}
 
-\section{代码修复补充批次逐轮轨迹与两两配对检验全表}
+\subsection{代码修复实验}
 
-表~\ref{tab:app-f-repair-curves} 完整合并了补充批次（164 题 $\times$ 3 初稿 = 492 份程序）在第 0 至第 4 轮上的公开诊断通过率、强保留测试通过率与累计平均输出 Token；表~\ref{tab:app-f-repair-pairs} 则收录全部预先规定的处理臂两两配对“赢 / 输 / 平”程序份数、百分点差值与 95\% 题簇 Bootstrap 置信区间。
+表~\ref{tab:app-f-repair-curves} 列出每个模型 492 份程序（164 题 $\times$ 3 份初稿）在第 0～4 轮的公开测试通过数、强保留测试通过数与累计 Token（输入与输出之和）；第 4 轮的强保留测试通过率及其区间见正文图~\ref{fig:app-f-endpoints}；表~\ref{tab:app-f-repair-pairs} 列出预先规定的各对反馈条件的胜负平计数、差值与 95\% 区间，其中最后 15 行为两个模型合并的结果（分母为 984 份程序）。
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \ReportTableStyle
 \fontsize{9.3bp}{11.5bp}\selectfont
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.95cm} >{\raggedright\arraybackslash}p{2.3cm} >{\raggedleft\arraybackslash}p{0.85cm} >{\raggedleft\arraybackslash}p{2.1cm} >{\raggedleft\arraybackslash}p{2.1cm} >{\raggedleft\arraybackslash}p{2.65cm} >{\raggedleft\arraybackslash}p{1.6cm}@{}}
-\caption{代码修复补充实验六策略第 0--4 轮公开诊断与强保留测试完整轨迹表（分母 492 份程序）}\label{tab:app-f-repair-curves}\\
+\caption{代码修复实验各反馈条件第 0--4 轮的公开测试与强保留测试通过数（分母 492 份程序）}\label{tab:app-f-repair-curves}\\
 \toprule
 \textbf{模型} & \textbf{反馈策略} & \textbf{轮次} & \textbf{公开诊断通过} & \textbf{强保留测试通过} & \textbf{强测 95\% CI} & \textbf{累计Token} \\
 \midrule
@@ -598,7 +610,7 @@ Qwen3-8B & 多个失败反例 & R4 & 457 (92.9\%) & 421 (85.6\%) & [80.5\%, 90.2
 \ReportTableStyle
 \fontsize{9.4bp}{11.6bp}\selectfont
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.1cm} >{\raggedright\arraybackslash}p{2.45cm} >{\raggedright\arraybackslash}p{2.45cm} >{\raggedleft\arraybackslash}p{2.25cm} >{\raggedleft\arraybackslash}p{1.75cm} >{\raggedleft\arraybackslash}p{3.1cm}@{}}
-\caption{代码修复补充实验终稿强测两两配对胜负平计数与 95\% 题簇 Bootstrap 差值全表}\label{tab:app-f-repair-pairs}\\
+\caption{第 4 轮强保留测试的两两配对比较（胜/负/平计数、差值与 95\% 区间）}\label{tab:app-f-repair-pairs}\\
 \toprule
 \textbf{模型} & \textbf{实验组策略} & \textbf{对照基线策略} & \textbf{赢 / 输 / 平} & \textbf{差值 (pp)} & \textbf{95\% 探索区间 (pp)} \\
 \midrule
@@ -640,33 +652,40 @@ Qwen3-8B & 多个失败反例 & 自行检查 & 47 / 2 / 443 & +9.15 & [+5.49, +1
 Qwen3-8B & 多个失败反例 & 仅通过状态 & 29 / 3 / 460 & +5.28 & [+2.44, +8.33] \\
 Qwen3-8B & 多个失败反例 & 错误定位诊断 & 19 / 7 / 466 & +2.44 & [+0.00, +4.88] \\
 Qwen3-8B & 多个失败反例 & 单个失败反例 & 11 / 8 / 473 & +0.61 & [-1.02, +2.24] \\
-Qwen2.5-7B & 自行检查 & 独立重采样 & 45 / 33 / 906 & +1.22 & [-1.12, +3.66] \\
-Qwen2.5-7B & 仅通过状态 & 独立重采样 & 58 / 21 / 905 & +3.76 & [+1.22, +6.61] \\
-Qwen2.5-7B & 仅通过状态 & 自行检查 & 31 / 6 / 947 & +2.54 & [+1.02, +4.27] \\
-Qwen2.5-7B & 错误定位诊断 & 独立重采样 & 72 / 18 / 894 & +5.49 & [+2.64, +8.74] \\
-Qwen2.5-7B & 错误定位诊断 & 自行检查 & 50 / 8 / 926 & +4.27 & [+2.03, +6.71] \\
-Qwen2.5-7B & 错误定位诊断 & 仅通过状态 & 29 / 12 / 943 & +1.73 & [-0.20, +3.76] \\
-Qwen2.5-7B & 单个失败反例 & 独立重采样 & 84 / 21 / 879 & +6.40 & [+3.46, +9.65] \\
-Qwen2.5-7B & 单个失败反例 & 自行检查 & 59 / 8 / 917 & +5.18 & [+3.05, +7.52] \\
-Qwen2.5-7B & 单个失败反例 & 仅通过状态 & 40 / 14 / 930 & +2.64 & [+0.81, +4.57] \\
-Qwen2.5-7B & 单个失败反例 & 错误定位诊断 & 25 / 16 / 943 & +0.91 & [-0.71, +2.74] \\
-Qwen2.5-7B & 多个失败反例 & 独立重采样 & 86 / 22 / 876 & +6.50 & [+3.35, +9.86] \\
-Qwen2.5-7B & 多个失败反例 & 自行检查 & 59 / 7 / 918 & +5.28 & [+3.15, +7.72] \\
-Qwen2.5-7B & 多个失败反例 & 仅通过状态 & 36 / 9 / 939 & +2.74 & [+1.02, +4.67] \\
-Qwen2.5-7B & 多个失败反例 & 错误定位诊断 & 24 / 14 / 946 & +1.02 & [-0.51, +2.74] \\
-Qwen2.5-7B & 多个失败反例 & 单个失败反例 & 18 / 17 / 949 & +0.10 & [-1.12, +1.32] \\
+\midrule
+两模型合并 & 自行检查 & 独立重采样 & 45 / 33 / 906 & +1.22 & [-1.12, +3.66] \\
+两模型合并 & 仅通过状态 & 独立重采样 & 58 / 21 / 905 & +3.76 & [+1.22, +6.61] \\
+两模型合并 & 仅通过状态 & 自行检查 & 31 / 6 / 947 & +2.54 & [+1.02, +4.27] \\
+两模型合并 & 错误定位诊断 & 独立重采样 & 72 / 18 / 894 & +5.49 & [+2.64, +8.74] \\
+两模型合并 & 错误定位诊断 & 自行检查 & 50 / 8 / 926 & +4.27 & [+2.03, +6.71] \\
+两模型合并 & 错误定位诊断 & 仅通过状态 & 29 / 12 / 943 & +1.73 & [-0.20, +3.76] \\
+两模型合并 & 单个失败反例 & 独立重采样 & 84 / 21 / 879 & +6.40 & [+3.46, +9.65] \\
+两模型合并 & 单个失败反例 & 自行检查 & 59 / 8 / 917 & +5.18 & [+3.05, +7.52] \\
+两模型合并 & 单个失败反例 & 仅通过状态 & 40 / 14 / 930 & +2.64 & [+0.81, +4.57] \\
+两模型合并 & 单个失败反例 & 错误定位诊断 & 25 / 16 / 943 & +0.91 & [-0.71, +2.74] \\
+两模型合并 & 多个失败反例 & 独立重采样 & 86 / 22 / 876 & +6.50 & [+3.35, +9.86] \\
+两模型合并 & 多个失败反例 & 自行检查 & 59 / 7 / 918 & +5.28 & [+3.15, +7.72] \\
+两模型合并 & 多个失败反例 & 仅通过状态 & 36 / 9 / 939 & +2.74 & [+1.02, +4.67] \\
+两模型合并 & 多个失败反例 & 错误定位诊断 & 24 / 14 / 946 & +1.02 & [-0.51, +2.74] \\
+两模型合并 & 多个失败反例 & 单个失败反例 & 18 / 17 / 949 & +0.10 & [-1.12, +1.32] \\
 \end{longtable}}
 
+\subsubsection{第 0 轮到第 1 轮的公开测试状态转移}
 
-\subsection{代码修复首轮修改（R0 $\to$ R1）公开测试状态转移频数表}
+图~\ref{fig:app-f-init-err} 是 492 份初稿在公开测试上的错误类型分布；表~\ref{tab:app-f-transitions} 统计了从第 0 轮到第 1 轮，程序在加载错误（\texttt{load}）、输出不匹配（\texttt{output\_mismatch}）、运行异常（\texttt{runtime}）、语法错误（\texttt{syntax}）、超时（\texttt{timeout}）与通过（\texttt{pass}）之间的转移次数，按模型与反馈条件分别列出。
 
-表~\ref{tab:app-f-transitions} 统计了从第 0 轮共享初稿进入第 1 轮修改后，程序在加载错误（\texttt{load}）、输出不匹配（\texttt{output\_mismatch}）、运行期异常（\texttt{runtime}）与通过（\texttt{pass}）四类状态间的精确转移频数，直观展示各反馈臂首轮修好初错与改坏初对的流向差异。
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.66\linewidth]{\detokenize{figures/charts/d-repair-initial.pdf}}
+\caption{两个模型 492 份初稿在公开测试上的错误类型分布}
+\label{fig:app-f-init-err}
+\end{figure}
 
 {\setlength{\parfillskip}{0pt plus 1fil}
 \ReportTableStyle
 \fontsize{9.3bp}{11.5bp}\selectfont
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{3.3cm} >{\raggedleft\arraybackslash}p{1.9cm}@{}}
-\caption{代码修复补充批次首轮修改（Round 0 $\to$ Round 1）状态转移频数明细}\label{tab:app-f-transitions}\\
+\caption{第 0 轮到第 1 轮的公开测试状态转移（程序份数）}\label{tab:app-f-transitions}\\
 \toprule
 \textbf{受测模型} & \textbf{反馈策略} & \textbf{初稿状态 (From)} & \textbf{首轮后状态 (To)} & \textbf{程序份数} \\
 \midrule

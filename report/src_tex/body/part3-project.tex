@@ -1,27 +1,298 @@
 \chapter{项目介绍}\label{part:project}
 
-“知微”（Zhiwei）是我们小组围绕大语言模型对话与代码执行日志研发的可视交互分析系统。系统的核心设计初衷很直接：在日常调用大模型 API 或使用编程助手时，使用者往往只能看到单次对话的成败，很难直观把握“提示词怎么写、参考文档放在哪、报错信息怎么喂”在大样本下对正确率和 Token 成本的真实影响。为此，我们将横跨数学推理、开放域文档问答与 Python 代码生成及修复的二十七万余条真实实验记录，整理成一套无需联网调用 API、无需配置密钥即可在本地浏览器完整交互的可视化系统。
+本章介绍可视分析系统“知微”，按分析任务、视觉编码、交互、实现与架构的顺序展开。各类图形的绘制规范见附录~\ref{app:vizspec}，更多截图见附录~\ref{app:evidence}。
 
-\begin{figure}[!htbp]
+\section{系统概述}\label{sec:project-scope}
+
+\paragraph{使用者与使用路径}系统面向两类使用者，对应两条使用路径。一类是想了解结论的读者，比如听答辩的老师和同学，需要在几分钟内看到五项发现及其证据，并能追问感兴趣的数字是怎么算出来的。他们走\textbf{讲解路径}，从主站的章节导航进入，沿固定顺序展开。另一类是想自己查数据的分析者，比如核对结论时的小组成员，从一个可疑的数字出发，经过筛选和比较，最后看到产生它的原始回答。他们走\textbf{排查路径}，从探索台进入，没有固定顺序。
+
+\paragraph{分析任务}参照 Munzner 的任务抽象框架~\cite{munzner2014}，我们把回答五个研究问题所需的操作归纳为五类分析任务，每类任务对应一条设计要求和系统中的支撑：
+
+\begin{itemize}
+  \item \textbf{T1 比较}\quad 在同一题集上比较两个条件的质量与开销，要求效应与区间同时呈现，由核心图版与配对比较卡支撑。
+  \item \textbf{T2 识别依赖}\quad 看效应如何随模型、任务、位置、轮次变化，要求能按模型与条件切换和分面，由切换器、分面图与热力图支撑。
+  \item \textbf{T3 发现异常}\quad 找出偏离整体趋势的条件，要求异常可见且能框选聚焦，由散点框选与箱线图支撑。
+  \item \textbf{T4 溯源}\quad 从统计值追到原始回答与代码，要求统计值可以下钻，由数据表、典型记录与代码差异抽屉支撑。
+  \item \textbf{T5 核验}\quad 检查字段来源、缺失与评分口径，要求处理流程可交互、状态可复现，由字段溯源屏与网址状态支撑。
+\end{itemize}
+
+\paragraph{系统组成}按照这五类任务，系统由四个相互连通的部分组成（图~\ref{fig:ui-overview}）：
+\begin{itemize}
+  \item \textbf{入口}\quad 五个光球对应主站的五个板块，也可以直接进入探索台与图册。
+  \item \textbf{主站}\quad 按研究问题、实验设计、数据处理、核心发现、结论五屏展开，承担有引导的比较与依赖识别（T1、T2），其中数据处理一屏用于核验（T5）。
+  \item \textbf{探索台}\quad 13 类视图，支持筛选与框选联动，承担自由的依赖识别与异常发现（T2、T3）。
+  \item \textbf{图册}\quad 按分卷归档报告中的 45 幅统计图，可以放大查看和下载。
+\end{itemize}
+主站与探索台都能打开数据表、典型记录与代码差异抽屉，用于溯源（T4）。全部数据预先处理为匿名快照，运行时不需要联网，也不需要 API 密钥。
+
+\begin{figure}[!htb]
 \centering
 \begin{minipage}[c]{0.605\linewidth}
   \centering
   \shot[0.99\linewidth]{\detokenize{figures/screenshots/gateway.jpg}}\\[4pt]
-  {\fontsize{9.5bp}{12bp}\selectfont (a) 主入口（\texttt{index.html}）：五球时空光晕导航门户}
+  {\fontsize{9.5bp}{12.8bp}\selectfont (a) 入口：五个光球对应主站的五个板块}
 \end{minipage}\hfill
 \begin{minipage}[c]{0.375\linewidth}
   \centering
-  \shot[0.99\linewidth]{\detokenize{figures/screenshots/live-vega-brush.jpg}}\\[2.5pt]
-  {\fontsize{9bp}{11.5bp}\selectfont (b) 探索台（\texttt{explore.html}）：四库联动框选}\\[5pt]
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/ex-scatter.jpg}}\\[2.5pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (b) 探索台}\\[5pt]
   \shot[0.99\linewidth]{\detokenize{figures/screenshots/atlas.jpg}}\\[2.5pt]
-  {\fontsize{9bp}{11.5bp}\selectfont (c) 科学图册（\texttt{legacy.html}）：44 图全集}
+  {\fontsize{9bp}{11.5bp}\selectfont (c) 图册}
 \end{minipage}
-\caption{“知微”系统三入口协同产品形态：左为主叙事入口，右上为多库联动探索台，右下为完整科学图册}
+\caption{“知微”系统的三个入口}
 \label{fig:ui-overview}
 \end{figure}
 
-如图~\ref{fig:ui-overview} 所示，系统没有采用单一长页面的平铺结构，而是针对“快速把握核心结论”“按条件自由框选钻取”与“逐张核查科研原图”三类不同使用场景，设计了相互连通的三个前端入口：主站以深海景深与光学对焦为视觉主线，引导用户由五球门户进入五个渐进式分析章节；探索工作台与历史图册则以高对比度浅色科研版式呈现，完整承接多维交叉筛选、匿名记录查阅与 CSV/SVG 导出功能。
+指导书对选项 B 列出了六项必须包含的内容，系统逐项都有对应。分析目标是比较三个调节维度下质量与开销如何随模型和条件变化（\ref{sec:formal} 节）。数据管道是“原始日志、字段映射、匿名化、行为分类、统一特征表、匿名快照”，主站第三屏可以交互查看（\ref{sec:cleaning} 节）。核心交互视图方面，主站有七幅图版，探索台有 13 类视图，远多于“至少 3 个”的要求（\ref{sec:implementation} 节）。交互联动方面，系统实现了五条联动链路（\ref{sec:requirements} 节）。案例洞察用探索台的框选联动解释了“低通过率条件为何失败”（\ref{sec:explore-case} 节）。可运行交付方面，系统只依赖 Python 标准库一条命令启动，代码仓库、说明文档与演示齐备（附录~\ref{app:validation}）。
 
-\input{body/sections/project}
-\input{body/sections/requirements}
-\input{body/sections/architecture}
+
+\section{可视化设计}\label{sec:visualization}
+
+\subsection{数据抽象与编码原则}
+
+编码方式首先取决于数据的类型~\cite{munzner2014,mackinlay1986}。本项目的数据有三层嵌套结构。最底层是单次回答 $u$。同一（模型，条件）下的回答构成\emph{条件单元}，通常对应图中的一个点或一根柱。同一道题在不同条件下的回答构成\emph{题簇}，是配对比较与区间估计的单位。主要属性的类型决定了编码方式。模型、题库、提示策略与错误类型是类别属性，模型用固定的色相与标记形状区分，题库用分面或分组，31 种提示按 4 个族排序。文档数、证据位置、长度上限、反馈条件与轮次是有序属性，作横轴时按实际间距排布，长度上限跨数量级，用对数刻度。输出 Token 是右偏的数值，看分布用箱线图，跨量级比较时取对数。准确率与通过率是比例，放在共同尺度上并附 95\% 区间，有正负之分的差值用以 0 为中点的发散编码。回答原文、代码与反馈是文本，不做图形编码，按需展示。
+
+
+在数据抽象的基础上，全部图形遵循五条编码原则。
+
+\paragraph{原则一：关键比较用位置编码}按 Cleveland 与 McGill 的感知实验，共同尺度上的位置最便于精确比较，其后依次是长度、角度、面积与颜色饱和度~\cite{cleveland1984}。准确率、差值和输出长度用位置或从零开始的条形长度表示，颜色用于区分模型与条件。
+
+\paragraph{原则二：标出不确定性}同样是 5 个百分点的差值，在 200 道题上和在 20 道题上的含义完全不同。用于推断的汇总量都附 95\% 区间，用于概览的热力图与箱线图不画区间，并在图注中注明“描述性”。
+
+\paragraph{原则三：尺度如实}比例用线性坐标，条形从零开始。跨两个数量级的长度上限用对数横轴。纵轴截断只用于点线图，并在图题或图注中写明范围。有序横轴按实际取值的间距排布，相邻测量点直线相连，不做平滑与外推。
+
+\paragraph{原则四：颜色只用来区分类别}四个模型在报告与系统中的颜色固定不变，同时用线型和标记区分，黑白打印后仍能辨认。有正负之分的差值用以零为中点的双色色带，色相表示方向，深浅表示大小，单元格里同时标出数值。
+
+\paragraph{原则五：标注完整}每幅图都有标题、带单位的坐标轴名称与图例，图注注明数据来源与样本量，读图结论写在图下方的正文中，不使用三维效果。
+
+\subsection{图形选择}
+
+每个研究问题的图形都是按它要回答的问题选的。
+
+\paragraph{RQ1 预算与简洁}输出长度与准确率都是连续数值，用散点加对数拟合曲线，横轴为平均输出 Token。按提示排列的柱状图会丢掉“长度”这一连续结构，所以没有采用。简洁分步用象限散点，横轴为节省率，纵轴为配对差值，“省且不降”正好落在右上象限，一张图同时回答开销与质量。
+
+\paragraph{RQ2 作答语言}三个题库的分组条形并排显示，才能看出收益只在截断多的题库出现。截断率变化与准确率变化的二维散点，直接检验两者是否同步。
+
+\paragraph{RQ3 极端约束}反常的信号是曲线不单调，所以用对数横轴的折线显示拐点，反弹倍数用以 1 倍为参考线的条形。
+
+\paragraph{RQ4 证据位置}位置是有序变量，用点线加区间带显示形状，颜色表示模型，分面表示文档数，三个因素各占一个通道。19 种提示的概览用提示与位置的热力图。
+
+\paragraph{RQ5 代码修复}逐轮轨迹按模型分面，回答“随轮次怎样变化”。修复与回退的分母不同，分开绘制。冲积图显示错误是从哪一类修好的。
+
+系统也覆盖了指导书建议的六类视图。时间线类有代码修复逐轮轨迹与 Pass@$K$ 逐步揭示，占比类有分组条形与错误构成，路径类有首轮状态转移与评分分歧流图，关系类有预算散点、简洁分步象限图与位置热力图，分布与多指标比较有箱线图与平行坐标，详情面板有提示原文、字段溯源、典型记录与代码差异抽屉。
+
+
+
+
+\section{交互设计}\label{sec:requirements}
+
+\subsection{交互任务与三层结构}
+
+Shneiderman 把信息可视化中的交互归纳为概览、缩放、筛选、按需查看细节，以及关联、历史与提取七类任务~\cite{shneiderman1996}。系统对这七类任务都有对应。概览是主站五屏与七幅核心图版。缩放与筛选是模型、题库、提示与指标的切换，以及散点图上的二维框选。按需查看细节是数据表、典型记录与代码差异抽屉。关联是框选后结果构成与条件列表同步更新。历史是把视图与筛选状态写入网址，可以分享与回退。提取是把当前图导出为 SVG、当前数据导出为 CSV。
+
+
+这些交互形成三层结构，三层之间可以往返（图~\ref{fig:interaction-layers}）：
+\begin{itemize}
+  \item \textbf{概览层}\quad 主站五屏与第四屏的七幅图版，读者在这里看到整体规律。
+  \item \textbf{筛选层}\quad 切换器与探索台的框选，读者在这里把注意力收缩到某个模型、题库或一组可疑条件。
+  \item \textbf{细节层}\quad 数据表、典型记录与代码差异抽屉，读者在这里看到产生统计值的原始回答。
+\end{itemize}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\linewidth]{\detokenize{figures/diagrams/d13-interaction.pdf}}
+\caption{三层交互结构与共享状态：交互只修改状态，再由状态统一重绘各视图}
+\label{fig:interaction-layers}
+\end{figure}
+
+\subsection{多视图协调与联动链路}
+
+系统采用协调多视图的做法~\cite{roberts2007}，所有视图共享一个状态：
+\begin{equation}\label{eq:state}
+\Sigma=(\text{数据集},\ \text{题库},\ \text{提示},\ \text{模型子集},\ K,\ \mathcal W),
+\end{equation}
+其中 $K$ 为 Pass@$K$ 的采样次数，$\mathcal W=[x_0,x_1]\times[y_0,y_1]$ 为散点图上的框选窗口。每个视图都是数据与状态的函数，交互只修改 $\Sigma$，再由新的 $\Sigma$ 统一重绘。
+
+以代码生成视图为例。设 $\mathcal V$ 为 93 个（模型，提示）条件，$\bar T_v$ 与 $\widehat{\text{Pass@}K}_v$ 为条件 $v$ 的平均输出与通过率。框选得到的条件集合为
+\begin{equation}\label{eq:brush-set}
+\mathcal S(\mathcal W)=\left\{v\in\mathcal V:\ x_0\le\bar T_v\le x_1,\ y_0\le\widehat{\text{Pass@}K}_v\le y_1\right\},
+\end{equation}
+右侧联动显示的结果类别 $e$（通过、代码提取失败、断言与运行失败）的占比为
+\begin{equation}\label{eq:brush}
+\lambda_e(\mathcal W)=\frac{\sum_{v\in\mathcal S(\mathcal W)} n_{v,e}}{\sum_{v\in\mathcal S(\mathcal W)} n_v},
+\end{equation}
+其中 $n_v$ 为条件 $v$ 的可评回答数，$n_{v,e}$ 为其中属于类别 $e$ 的数量。$\lambda_e$ 按回答数加权，不是各条件占比的简单平均，这样样本少的条件不会被放大。框选 4 个条件、3,860 条回答时，分母就是 3,860。
+
+状态 $\Sigma$ 与网址查询串一一对应，探索过程可以通过链接复现。$K$ 改变时，纵轴从 Pass@1 换成了 Pass@$K$，原来的框选阈值不再有意义，系统因此会清除框选窗口 $\mathcal W$。
+
+在共享状态之上，系统实现了五条联动：
+\begin{enumerate}[label=\textbf{联动\arabic*}, leftmargin=4.2em, itemsep=0.15em]
+  \item 第二屏点选提示策略，右侧面板同步显示英文原文、实验条件与样本量。
+  \item 第三屏点选字段，高亮其上游来源、清洗规则与对应的匿名记录。
+  \item 第四屏切换模型、题库或评分口径，曲线、拟合线与配对比较卡同时更新。
+  \item 代码修复图版中打开“真实修改案例”，侧边抽屉逐轮显示反馈原文与代码差异。
+  \item 探索台散点图框选后，结果构成、条件计数与条件列表按式~\eqref{eq:brush-set} 与式~\eqref{eq:brush} 同步过滤。
+\end{enumerate}
+
+这些联动串成 \ref{sec:project-scope} 节所说的两条使用路径。讲解路径是入口选择板块 $\to$ 第二屏点选一种提示查看原文 $\to$ 第四屏切换模型或题库观察曲线变化 $\to$ 打开数据表核对数值，或打开抽屉查看代码差异。排查路径是探索台选择视图 $\to$ 在散点图或箱线图上发现偏离的条件 $\to$ 框选并观察结果构成的变化 $\to$ 下钻到条件列表与典型记录 $\to$ 导出 CSV 与统计表对照。第~\ref{sec:explore-case} 节的探索案例就是沿这条路径完成的。
+
+\section{系统实现}\label{sec:implementation}
+
+\subsection{主站：有引导的分析}
+
+入口页用五个光球对应主站的五个板块，可以用鼠标或键盘进入任一板块，也可以从这里直接打开探索台和图册。主站的五屏依次是研究问题、实验设计、数据处理、核心发现与结论。
+
+\paragraph{第一至三屏}第一屏是 31 种提示在三个题库上的整体表现，切换模型时环形图实时重排（图~\ref{fig:s1-screens}a、b）。
+
+\begin{figure}[!htb]
+\centering
+\subfigure[第一屏：默认状态（Qwen2.5-7B）]{\shot[0.45\linewidth]{\detokenize{figures/screenshots/s1-default.jpg}}}\hfill
+\subfigure[第一屏：切换到 Qwen3-8B 后重排]{\shot[0.45\linewidth]{\detokenize{figures/screenshots/s1-qwen3.jpg}}}
+\caption{主站第一屏：31 种提示的整体表现与模型切换}
+\label{fig:s1-screens}
+\end{figure}
+
+第二屏把提示策略排成矩阵，点选即显示英文原文、实验条件与样本量（图~\ref{fig:s1-s2-s3}a）。第三屏是 21 个字段的溯源视图，点选字段后高亮它的上游来源与清洗规则（图~\ref{fig:s1-s2-s3}b）。它对应核验任务 T5，读者不必阅读代码，就能知道一个统计值的分母来自哪些字段与规则。
+
+\begin{figure}[!htb]
+\centering
+\subfigure[第二屏：点选 \texttt{BeConcise} 后显示原文与条件]{\shot[0.45\linewidth]{\detokenize{figures/screenshots/live-s2-beconcise.jpg}}}\hfill
+\subfigure[第三屏：点选 \texttt{finish\_reason} 后高亮字段来源]{\shot[0.45\linewidth]{\detokenize{figures/screenshots/s3-finish.jpg}}}
+\caption{主站的策略矩阵联动与字段溯源}
+\label{fig:s1-s2-s3}
+\end{figure}
+
+\paragraph{第四屏：七幅核心图版}第四屏集中呈现核心发现，七幅图版分在三个页签中（图~\ref{fig:s4-main}）。每幅图版都能打开数据表查看精确数值。代码修复页右上的配对比较卡随选择实时更新胜负平计数与区间，点击“真实修改案例”即弹出逐行代码差异。七幅图版用原生 SVG 绘制，对数拟合线、非等距位置的区间带等元素都是手写的，主站因此不需要加载图表库。
+
+\begin{figure}[!t]
+\centering
+\begin{minipage}[t]{0.44\linewidth}\centering
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/s4-a.jpg}}\\[2pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (a) 页签一：总体规律（图版 I–IV）}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.44\linewidth}\centering
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/s4-b.jpg}}\\[2pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (b) 页签二：中文作答与位置曲线（图版 V–VI）}
+\end{minipage}\\[5pt]
+\begin{minipage}[c]{0.54\linewidth}\centering
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/s4-c.jpg}}\\[2pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (c) 页签三：逐轮轨迹、配对比较卡与指标子页签（图版 VII）}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.35\linewidth}\centering
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/case-drawer.jpg}}\\[2pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (d) 代码差异抽屉}\\[4pt]
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/table-dialog.jpg}}\\[2pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (e) 数据表弹窗}
+\end{minipage}
+\caption{主站第四屏：七幅核心图版及其下钻}
+\label{fig:s4-main}
+\end{figure}
+
+图版本身也带有“读图说明”。以图版 I 为例（图~\ref{fig:plates-detail}a），右上角的说明浮层用一句话写出当前题库下拟合的 $R^2$ 与每个 Token 换来的提分，并注明横轴是实测输出而非提示中的名义上限。图版 VII 的四个子页签分别给出终稿区间、修复与回退、Token 开销与初稿错误分布，其中“修复与回退”采用左右对开的条形（图~\ref{fig:plates-detail}b），两个比率的分母不同，分列在 0 线两侧。
+
+七幅图版与五项发现的对应关系是，图版 I 与 III 对应发现一的预算曲线与简洁分步，图版 II 是两个稠密模型的比较，图版 IV 对应发现三的输出反弹，图版 V 对应发现二的中文作答，图版 VI 对应发现四的证据位置，图版 VII 对应发现五的代码修复，包括逐轮轨迹、终稿区间、修复与回退、Token 开销与初稿错误五个子页签。两者由同一份数据导出，报告中的是静态图，系统中的图版另外可以切换模型、题库或评分口径，并能下钻到数据表与原始记录。每幅图版都可以打开数据表核对精确数值。
+
+\paragraph{第五屏：结论与入口}第五屏把五项发现各用一个数字和一幅小图概括，并列出适用边界与交付材料入口（图~\ref{fig:s5-mobile}a）。读者从这里可以跳回第四屏的对应图版，也可以进入探索台。
+
+\begin{figure}[!htb]
+\centering
+\subfigure[图版 I：展开读图说明（MATH500）]{\shot[0.46\linewidth]{\detokenize{figures/screenshots/plate-budget-note.jpg}}}\hfill
+\subfigure[图版 VII 子页签：修复与回退]{\shot[0.46\linewidth]{\detokenize{figures/screenshots/plate-repair.jpg}}}
+\caption{图版特写：读图说明浮层与对开条形}
+\label{fig:plates-detail}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\begin{minipage}[c]{0.56\linewidth}\centering
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/s5.jpg}}\\[3pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (a) 第五屏：五项发现、适用边界与交付材料入口}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.135\linewidth}\centering
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/live-mobile-gate.jpg}}\\[3pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (b) 首页}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.135\linewidth}\centering
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/live-mobile-s3.jpg}}\\[3pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (c) 第三屏}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.135\linewidth}\centering
+  \shot[0.99\linewidth]{\detokenize{figures/screenshots/live-mobile-s4.jpg}}\\[3pt]
+  {\fontsize{9bp}{11.5bp}\selectfont (d) 第四屏}
+\end{minipage}
+\caption{主站第五屏（a）与手机竖屏下的布局（b–d，$390\times844$）}
+\label{fig:s5-mobile}
+\end{figure}
+
+\subsection{探索台：自由筛选与联动}
+
+探索台与主站使用同一套界面和同一份数据快照，所有视图都用原生 SVG 绘制，不依赖第三方图表库。页面布局与第四屏一致，顶部按代码生成、数学与选择题、文档问答三组分页，每组的视图排成一行，每个视图是一块与主站图版相同的展板，从上到下依次是筛选条、图与随筛选和框选更新的详情面板、读图说明（图~\ref{fig:explore-gallery}）。每个视图都能打开数据表，把当前图导出为 SVG，把当前筛选出的数据导出为 CSV。
+
+\begin{figure}[!htb]
+\centering
+\subfigure[输出开销与测试表现：框选中间密集区]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-scatter-mid.jpg}}}\hfill
+\subfigure[独立采样的收益：Pass@$K$ 逐步揭示]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-sampling.jpg}}}\\[6pt]
+\subfigure[输出长度分布：分组箱线图]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-box.jpg}}}\hfill
+\subfigure[平行坐标：在截断率轴上框选]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-parallel.jpg}}}\\[6pt]
+\subfigure[按依赖层级的通过率]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-deps.jpg}}}\hfill
+\subfigure[证据位置矩阵与九个位置的扫描]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-position.jpg}}}
+\caption{探索台的六类视图}
+\label{fig:explore-gallery}
+\end{figure}
+
+探索台共有 13 类视图，按数据分为三组。代码生成组有五个视图，输出开销与测试表现用散点框选看 93 个条件的结果构成，代码失败的来源看哪些提示让代码提取失败，独立采样的收益看采样次数由 1 增至 5 时通过率的变化，另有按依赖层级的通过率与简洁分步对照。数学与选择题组有六个视图，包括模型对比、输出长度分布、预算—准确率分面、平行坐标、多策略概览雷达图，以及输出形态与约束。文档问答组有两个视图，证据位置矩阵看各提示在不同文档数与位置下的命中率，评分分歧流图看三套嵌套评分口径在哪些回答上判定不一致。
+
+
+框选中间密集区（输出 120～340 Token、Pass@1 为 14\%～32\%）时，联动结果为 47 个条件、45,355 条可评回答，代码提取失败只占 5.05\%，失败主要发生在断言与运行阶段（图~\ref{fig:explore-gallery}a）。框选左下角时结果构成完全不同，完整的探索过程记录在第~\ref{sec:explore-case} 节。视图与筛选条件都写入网址，复制链接就能复现当前状态。
+
+探索台中有两个视图专门用于核验（图~\ref{fig:explore-audit}）。评分分歧流图的三列依次是末行精确匹配、末段包含与全文包含三套逐级放宽的评分口径，流带的宽度与回答数成正比，紫色流带就是前一套口径判错、后一套判对的回答，\ref{sec:cleaning} 节据此选定居中的末段包含为问答任务的主指标。输出形态与约束视图的左侧是提示族与回答外显形态的矩阵，点选一行后，右侧显示这个提示族的形态构成与截断率。
+
+\begin{figure}[!htb]
+\centering
+\subfigure[评分分歧流图：三套评分口径的判定差异]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-flow.jpg}}}\hfill
+\subfigure[输出形态与约束：点选提示族查看构成]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-behavior.jpg}}}
+\caption{探索台中服务于核验的两个视图}
+\label{fig:explore-audit}
+\end{figure}
+
+\section{系统架构与工程质量}\label{sec:architecture}
+
+\subsection{分层架构与模块划分}
+
+\paragraph{技术选型}主要考虑两点，一是课程验收时要能在不同电脑上快速启动，二是页面上的每个数字都要能追溯到离线计算的结果。所以系统不使用需要特定构建链的前端框架，也没有在线计算的后端。
+
+\paragraph{四层架构}系统按“计算离线完成、浏览器只做交互”的原则分为四层（图~\ref{fig:architecture}）：
+\begin{itemize}
+  \item \textbf{数据层}\quad 只读的原始日志、分实验清洗表与统一特征表，全部登记 SHA-256 摘要。
+  \item \textbf{计算层}\quad Python 脚本完成代码规范化、沙箱评测、Bootstrap 推断与统计图导出。
+  \item \textbf{构建层}\quad 核对数据与图稿是否来自同一次生成，再打包匿名 JSON 快照。
+  \item \textbf{前端层}\quad 一个只依赖 Python 标准库的脚本在本机提供静态服务。
+\end{itemize}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\linewidth]{\detokenize{figures/diagrams/d03-architecture.pdf}}
+\caption{“知微”系统的四层架构}
+\label{fig:architecture}
+\end{figure}
+
+前端以一个主控制器为中心（图~\ref{fig:frontend-modules}），首页导航把章节选择交给主控制器，主控制器维护式~\eqref{eq:state} 的共享状态并与网址同步，各屏与抽屉只负责根据状态绘制。关键模块的路径与职责见附录~\ref{app:environment}。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.70\linewidth]{\detokenize{figures/diagrams/d06-frontend-modules.pdf}}
+\caption{前端模块划分与状态联动}
+\label{fig:frontend-modules}
+\end{figure}
+
+\subsection{数据一致性与测试}\label{sec:validation}
+
+系统设有三层检查（图~\ref{fig:qa-matrix}），全部测试命令与执行结果见附录~\ref{app:validation}。第一层是静态检查，构建脚本在打包前重新计算关键数据文件的 SHA-256，与图稿记录的来源摘要逐一比对，二者不属于同一次生成时终止构建。另一个脚本检查说明文档中的链接与必需的交付物是否齐全。第二层是单元测试，代码修复协议由 9 个测试模块覆盖，其中一项把带标记字符串的保留测试结果传入反馈构造函数，确认标记不会出现在给模型的反馈中。第三层是浏览器回归测试，无头浏览器逐屏核对图版上的数值与源数据，逐一打开入口、主站五屏、探索台 13 个视图与图册各分卷，确认没有脚本错误、导出可用，并检查平板与手机尺寸下的布局（图~\ref{fig:s5-mobile}b–d）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.84\linewidth]{\detokenize{figures/diagrams/d07-qa-matrix.pdf}}
+\caption{从静态检查到浏览器回归的三层测试体系}
+\label{fig:qa-matrix}
+\end{figure}
+

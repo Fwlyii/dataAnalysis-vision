@@ -1,14 +1,11 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=3pt]{standalone}
 \input{diagram-style}
 \begin{document}
-\begin{tikzpicture}[node distance=5mm and 6mm]
-  \node[n, minimum width=60mm] (raw) {\nt{1. 模型原始代码提取}{剥离 Markdown 围栏，定位目标函数定义}};
-  \node[n, minimum width=60mm, below=of raw] (dedent) {\nt{2. 类方法参考模板去缩进}{消除初版评分器 ast.parse 假性缩进报错}};
-  \node[na, minimum width=60mm, below=of dedent] (hoist) {\nt{3. 顶层导入与辅助函数内迁}{注入目标函数局部作用域并继承类型注解}};
-  \node[n, minimum width=60mm, below=of hoist] (sbx) {\nt{4. 受限沙箱无网预检与执行}{禁外网 / 仅写临时目录 $\to$ 隔离 T149 (465条)}};
-
-  \draw[a] (raw) -- (dedent);
-  \draw[a] (dedent) -- (hoist);
-  \draw[a] (hoist) -- (sbx);
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[n=56mm] (a1) at (0,0) {\nt{1. 提取目标函数}{去掉代码块标记，定位同名函数}};
+  \node[n=56mm] (a2) at (0,-15) {\nt{2. 去除公共缩进}{类方法也能被正确解析}};
+  \node[na=56mm] (a3) at (0,-30) {\nt{3. 内迁导入与辅助函数}{并继承参考函数的注解与装饰器}};
+  \node[n=56mm] (a4) at (0,-45) {\nt{4. 受限沙箱中执行}{禁网，只写临时目录；参考实现先跑一遍}};
+  \draw[a] (a1) -- (a2); \draw[a] (a2) -- (a3); \draw[a] (a3) -- (a4);
 \end{tikzpicture}
 \end{document}

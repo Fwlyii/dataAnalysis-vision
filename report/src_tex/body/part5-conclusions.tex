@@ -1,67 +1,720 @@
 \chapter{实验结论}\label{part:conclusions}
 
-围绕“如何在不改动底层模型权重的前提下，通过合理组织输出表达、参考证据位置与外部执行反馈来提升任务效能”这一核心命题，本小组对横跨数学推理、多选问答、多文档检索与代码生成修复的二十七万余条实验记录完成了系统清洗、按题聚类推断与可视化探索。本章对五项核心实证发现做结构化归纳，提炼面向日常大模型调用的工程操作建议，并坦诚剖析当前研究的客观局限与后续拓展方向。
+本章报告实验结果。\ref{sec:overview} 节是结果总览，\ref{sec:common} 节给出四条在所有模型上都成立的共通规律，\ref{sec:finding1} 至 \ref{sec:finding5} 节逐一报告五项发现，每项先给出结论，再展开现象与原因。\ref{sec:explore-case} 节是一个用系统完成的探索案例，\ref{sec:discussion} 节对照预期做综合讨论，\ref{sec:limitations} 节说明局限。
 
-\section{五项核心实证发现与机制总结}
+\section{结果总览}\label{sec:overview}
 
-综合前文第~\ref{sec:analysis} 节的统计区间与单题溯源证据，本项目回应课程要求的五项结论（2 条低维规律 + 2 条多维交互 + 1 条反常现象）可浓缩为以下清晰的证据链条：
+指导书要求至少给出 5 条分析发现，其中至少 2 条描述一维或二维数据属性的模式，至少 2 条描述三维或以上数据属性之间的关系，至少 1 条讨论异常运行、特殊现象或数据局限。本报告的五项发现按这个结构组织，各节标题中标明了类别。发现一与发现二是低维的二维关系，分别看平均输出 Token 与准确率、作答语言与准确率。发现三是异常现象，长度上限过严时输出反而变长。发现四与发现五是三变量以上的交互，分别看模型、证据位置与文档数对命中率的联合作用，以及模型、反馈方式与轮次对通过率和开销的联合作用。
 
-\paragraph{结论一（低维规律）：推理输出遵循对数边际递减，温和简洁分步（\texttt{BeConcise}）实现跨任务无损降本}在数学与多选任务上，从只给答案（\texttt{NoCoT}）转向分步推理（\texttt{DefaultCoT}）能带来数十个百分点的准确率跃升（如 \texttt{Qwen2.5 / GSM8K} 净升 $+69.5\text{ pp}$），但超过临界长度后继续拉长输出对得分几乎不再有正贡献（\texttt{Qwen2.5} 三题库对数拟合 $R^2$ 达 $0.747\sim 0.912$）。在此基础上追加一句温和的简洁分步指令，在横跨推理、文档问答与代码生成的 \textbf{17 个模型 $\times$ 任务组合中 17/17 全部缩短输出}（节省 11.4\%～57.5\% Token），且 \textbf{15/17 组准确率持平或更高}；在长推导难题上甚至因消除了画蛇添足的二次验算截断而显著提分。
 
-\paragraph{结论二（低维规律）：中文作答模板（\texttt{ChineseCoT}）在长推导竞赛数学上兼具省开销与防截断提分优势，但受题库截断率边界制约}面对英文原版 \texttt{MATH500} 竞赛题，切换中文作答使四模型全部节省 Token（4.4\%～33.3\%），并助推 \texttt{Qwen3-8B}（$+11.5\text{ pp}$）、\texttt{HY4}（$+5.5\text{ pp}$）与 \texttt{Qwen2.5-7B}（$+2.5\text{ pp}$，截断率从 22.0\% 降至 2.5\%）显著提分；追踪表明救回题目的绝大多数原本死于英文 800 Token 输出截断。然而在原本几乎不发生截断的简单算术集 \texttt{GSM8K} 上，切换中文导致四模型轻微回落 $0.5\sim 4.5\text{ pp}$，证明中文模板的提分本质是\emph{高信息密度带来的有限预算完结红利}，而非跨任务无条件占优。
+低维与高维按一个结论涉及的数据属性个数划分。发现一与发现二在固定模型和题库之后讨论两个属性之间的关系，模型与题库作为重复验证的分组。发现四与发现五的结论同时涉及模型、条件与位置（或轮次）等三个以上的属性，图中分别用颜色、横轴与分面编码。
 
-\begin{figure}[!htbp]
+\begin{figure}[!htb]
 \centering
-\subfigure[位置—模型差距交互特征总结]{\includegraphics[width=0.485\linewidth]{\detokenize{figures/charts/story-03-position-model-gain.pdf}}}\hfill
-\subfigure[代码可靠性、覆盖度与强测终点对比]{\includegraphics[width=0.485\linewidth]{\detokenize{figures/charts/repair-01-strong-endpoints.pdf}}}
-\caption{两项三维交互结论的核心视觉证据汇总：文档位置优势分化（左）与代码反馈六臂强测终点（右）}
-\label{fig:concl-multi-summary}
+\includegraphics[width=0.99\linewidth]{\detokenize{figures/charts/f-landscape.pdf}}
+\caption{31 种提示 $\times$ 4 个模型 $\times$ 3 个题库的准确率全景（\%，每格 200 题，描述性；数据：推理与选择实验，74,400 条回答）}
+\label{fig:landscape}
 \end{figure}
 
-\paragraph{结论三（三维交互）：多文档问答存在稳健的“中间迷失”U 型谷，且模型代际优势随证据位置呈前强后弱的非线性分布}在 \texttt{NQ-Open} 多文档问答中，参考段落从 10 篇扩至 20 篇会显著拉低中段检索命中率。在固定 20 篇文档与 \texttt{NoCoT} 的 9 位置精细剖面上（图~\ref{fig:concl-multi-summary}a），\texttt{Qwen3-8B} 相对 \texttt{Qwen2.5-7B} 的同题配对优势在第 1 位高达 \textbf{$+16.50\text{ pp}$}，在第 3～18 位中段腹地稳定维持在 \textbf{$+7.50\sim +11.00\text{ pp}$}，但到了紧贴问题末尾的第 20 位则因旧模型近因回弹而大幅收敛至 \textbf{$+2.50\text{ pp}$}。评价长上下文能力必须考察完整位置剖面，不能仅看末尾单点。
+在进入各项发现之前，先看推理数据的全貌。图~\ref{fig:landscape} 是 31 种提示、4 个模型、3 个题库共 372 个条件单元的准确率，每格 200 道题。
 
-\paragraph{结论四（三维交互）：代码修复效果由“模型能力 $\times$ 执行反馈粒度 $\times$ 修改轮次”共同决定，单个最小失败反例兼具高修复率与零回退性价比}单轮无反馈重复采样在 5 次以内迅速饱和（第 5 次新增不足 $0.8\text{ pp}$）；进入多轮修复后（图~\ref{fig:concl-multi-summary}b），没有外部测试支撑的“自行检查”不仅修复效率低，还会把原本正确的代码改坏（\texttt{Qwen2.5} 回退 8/382 份）。一旦接入真实沙箱执行状态即可有效刹住回退；在具备较强反例推理能力的 \texttt{Qwen3-8B} 上，“单个失败反例”将终稿强测推升至 \textbf{418/492（85.0\%）}，配对净胜自行检查 $+8.54\text{ pp}$，而继续堆叠“多个反例”多花约 16\% Token 却仅微增 $+0.61\text{ pp}$。同时，公开诊断通过率比隐藏强测试虚高约 7～10 个百分点，揭示了仅凭少量公开示例早停的过拟合风险。
+图中有三处值得注意，分别对应发现一至三。第一是对提示的敏感度不同。每一列从上到下的深浅变化在 Qwen2.5-7B 上最大，它在 GSM8K 上“只给答案”时只有 22\%，分步推理时达到 92\%，词数上限从 1 放宽到 100，颜色逐级加深。其余三个模型的列整体偏深，对提示不那么敏感。第二是中文作答不吃亏。MATH500 上 \texttt{ChineseCoT} 一行不比 \texttt{DefaultCoT} 一行浅，Qwen3-8B 一列还更深（69.5\% 对 58.0\%）。第三是上限越严不一定越差。长度预算一组中最严的几行并不总是最浅。DeepSeek Flash 与 HY4 preview 在 \texttt{CharLimit(10)} 下的 MATH500 准确率（38\% 与 56\%）远低于更宽松的上限，Qwen3-8B 在 \texttt{WordLimit(1)} 下却高于 \texttt{WordLimit(10)}，约束的松紧与结果之间不是单调关系。
 
-\paragraph{结论五（反常现象）：极度严苛的字词软约束不仅无法极限省流，反而诱发元认知纠结反弹与代码提取崩溃}当词数上限从 10 词压到 1 词、或字母上限从 100 压到 10 时，12 组模型 $\times$ 题库中有 \textbf{9 组平均输出 Token 逆势暴涨}（如 \texttt{DeepSeek / MATH500} 在 10 字母约束下激增 5 倍至 520.6 Token、得分跌去 45.5 pp），根源在于模型把算力耗费在反复核对字数与拼凑格式的自言自语中；在代码生成中，极端格式约束更直接引发高达 78.7\%～94.5\% 的目标函数代码块提取失败与解析中断。
+把 31 种提示的结果按模型与题库汇总（表~\ref{tab:reason-summary}），可以看出各模型对提示的敏感程度。第一，Qwen2.5-7B 对提示最敏感。极差在三个题库上为 43.5 到 75.0 个百分点，31 种提示的平均准确率只有 45.4\%～57.3\%，远低于它在 \texttt{DefaultCoT} 下的成绩，限长与格式类提示使它大幅下降。第二，稀疏模型较稳。两个稀疏模型的平均准确率都在 78\% 以上，极差多在 15 个百分点左右，只有在极端的长度约束下才明显下降，比如 DeepSeek Flash 在 GSM8K 上的 \texttt{WordLimit(5)} 为 62.5\%，在 MATH500 上的 \texttt{CharLimit(10)} 为 38.0\%。第三，默认分步不是最优。12 个组合中，\texttt{DefaultCoT} 都不是准确率最高的提示。在截断较多的 MATH500 与 MMLU-Pro 上，除 Qwen2.5-7B 外的三个模型在 \texttt{DefaultCoT} 下的准确率都低于各自的平均值，它们的最佳提示多是带有长度或步骤上限的提示。
 
-\CaseCard{面向实际大模型应用与智能体开发的四条可操作建议}{
-\textbf{1.\ 默认开启温和简洁分步，远离极端字数紧箍咒}：日常推理与问答优先使用“分步思考但保持简洁”，需要硬控成本时调整接口 \texttt{max\_tokens} 参数，切勿在提示词里写“只用 10 个字/字母”之类的苛刻软指令。\par
-\textbf{2.\ 输出上限吃紧的复杂数学/逻辑推演可尝试中文作答模板}：当英文长链条推理频繁遭遇 \texttt{length} 截断时，利用中文高词元信息密度往往能以更少 Token 跑完推导全程。\par
-\textbf{3.\ RAG 检索重排应遵循“核心置首、次要置尾”原则}：组装多文档上下文时，将置信度最高的第 1 篇文档固定放在最开头、第 2 篇放在紧挨问题之前的末尾，避免把高价值证据埋在第 8～15 位的注意力盲谷。\par
-\textbf{4.\ 编程智能体循环调试应绑定沙箱首个最小反例，禁用盲目自检}：未跑通单元测试前不要让模型凭空“自我反思”，直接注入首个失败用例的输入与期望/实际输出即可低成本拿满主要修复收益，并在已通过测试后立即终止修改以防回退。}
-
-
-\section{四类受测模型的跨任务行为画像对比}
-
-除提示策略与位置、反馈等外部控制变量外，把四个受测模型在全部实验批次中的响应特征横向摆在一起（图~\ref{fig:concl-profiles}），还能归纳出鲜明的模型家族行为画像差异：
-
-\begin{figure}[!htbp]
+\begin{table}[H]
 \centering
-\subfigure[17 组跨任务简洁分步压缩与得分全景]{\shot[0.485\linewidth]{\detokenize{figures/atlas/concise-cross-task.pdf}}}\hfill
-\subfigure[早期代码修复多策略成本与终稿质量前沿]{\shot[0.485\linewidth]{\detokenize{figures/atlas/feedback-cost-quality.pdf}}}
-\caption{跨任务模型—提示效率全景（左）与多轮代码反馈成本效益前沿（右）}
-\label{fig:concl-profiles}
+\caption{四个模型在 31 种提示下的准确率概况（\%，每种提示 200 题，由附录表~\ref{tab:app-f-reasoning-93} 计算，描述性；并列最高或最低时只列第一种并注“等”）}\label{tab:reason-summary}
+\ReportTableStyle\fontsize{9bp}{12.2bp}\selectfont\setlength{\tabcolsep}{2.8pt}
+\newcommand{\pn}[1]{{\fontsize{8bp}{10bp}\selectfont\texttt{#1}}}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.25cm}>{\raggedright\arraybackslash}p{1.65cm}>{\raggedleft\arraybackslash}p{0.8cm}>{\raggedleft\arraybackslash}p{1.15cm}>{\raggedleft\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{0.75cm}@{}}
+\toprule
+\textbf{模型} & \textbf{题库} & \textbf{平均} & \pn{DefaultCoT} & \multicolumn{2}{l}{\textbf{最高及其提示}} & \multicolumn{2}{l}{\textbf{最低及其提示}} & \textbf{极差} \\
+\midrule
+Qwen2.5-7B & GSM8K & 57.3 & 91.5 & 92.0 & \pn{BeConcise} 等 & 17.0 & \pn{WordLimit(1)} & 75.0 \\
+ & MATH500 & 47.1 & 68.0 & 74.0 & \pn{TokenLimit(500)} & 23.0 & \pn{AbbreviateWords} 等 & 51.0 \\
+ & MMLU-Pro & 45.4 & 64.0 & 67.5 & \pn{TokenLimit(500)} & 24.0 & \pn{WordLimit(5)} & 43.5 \\
+\addlinespace[2pt]
+Qwen3-8B & GSM8K & 84.1 & 90.5 & 91.0 & \pn{CharLimit(500)} & 72.0 & \pn{NoCoT} 等 & 19.0 \\
+ & MATH500 & 68.0 & 58.0 & 77.0 & \pn{StepLimit(2)} & 56.0 & \pn{WordLimit(10)} & 21.0 \\
+ & MMLU-Pro & 68.4 & 63.5 & 75.0 & \pn{CharLimit(100)} & 43.0 & \pn{NoCoT} & 32.0 \\
+\addlinespace[2pt]
+DeepSeek Flash & GSM8K & 90.4 & 97.5 & 99.0 & \pn{BeConcise} & 62.5 & \pn{WordLimit(5)} & 36.5 \\
+ & MATH500 & 78.6 & 76.0 & 88.5 & \pn{TokenLimit(100)} & 38.0 & \pn{CharLimit(10)} & 50.5 \\
+ & MMLU-Pro & 85.4 & 84.0 & 92.0 & \pn{CharLimit(500)} & 77.0 & \pn{TokenLimit(10)} & 15.0 \\
+\addlinespace[2pt]
+HY4 preview & GSM8K & 95.2 & 98.0 & 98.5 & \pn{StepLimit(5)} & 84.0 & \pn{WordLimit(1)} & 14.5 \\
+ & MATH500 & 80.8 & 68.5 & 87.5 & \pn{WordLimit(100)} 等 & 56.0 & \pn{CharLimit(10)} & 31.5 \\
+ & MMLU-Pro & 85.1 & 77.0 & 91.0 & \pn{BulletPoints} & 75.0 & \pn{NoCoT} & 16.0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+准确率的差异背后是输出长度的差异。图~\ref{fig:token-box} 给出 MATH500 上七种提示下单次回答输出 Token 的分布。分步推理的上须几乎都触到 800 Token 的输出上限，有相当一部分回答被截断了。改用中文作答后，四个模型的分布整体下移。词数上限为 10 时输出被大幅压缩，但上限收紧到 1 个词或 10 个字母时，除 Qwen2.5-7B 外的三个模型分布反而上移。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-token-box.pdf}}
+\caption{MATH500 上七种提示下单次回答输出 Token 的分组箱线图（箱体为四分位距，中线为中位数，须线为 1.5 倍四分位距；每箱 200 条回答，描述性）}
+\label{fig:token-box}
+\end{figure}
+
+\section{共通规律：所有模型都成立的四条}\label{sec:common}
+
+在进入五项发现之前，先看四条在四个模型、三个题库上都成立的规律（图~\ref{fig:common}）。它们大多符合直觉，也是理解后面五项发现的背景。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-common.pdf}}
+\caption{四条共通规律（数据：推理与选择实验，4 个模型 × 3 个题库 × 31 种提示，每格 200 题）}
+\label{fig:common}
+\end{figure}
+
+\paragraph{分步思考普遍有用}在推理与选择题的 12 个（模型，题库）组合中，分步类提示（默认分步、简洁分步或限制步骤数）里最好的一种全部高于“只给答案”，提高 3.0～70.0 个百分点（图~\ref{fig:common}a）。默认分步本身在 12 组中赢了 9 组，没赢的 3 组都在截断较多的 MATH500 上，原因见发现一、二。多文档问答中，两个模型的默认分步也都高于只给答案。
+
+\paragraph{预算越宽，准确率越高}把提示中的词数上限从 10 放宽到 100，12 个组合全部提分，幅度为 1.5～60.0 个百分点（图~\ref{fig:common}b）。提分随上限的对数增长，越往后越小，这条曲线在 Qwen2.5-7B 上最陡，详见发现一。上限收紧到 1 个词时，部分模型的得分反而回升，这是发现三讨论的反常现象。
+
+\paragraph{越强的模型分越高，也越稳}按 31 种提示的平均准确率排序，三个题库上都是两个稀疏模型最高，Qwen3-8B 次之，Qwen2.5-7B 最低（图~\ref{fig:common}c）。强模型对提示也更不敏感，Qwen2.5-7B 在三个题库上最高与最低相差 43.5～75.0 个百分点，HY4 preview 只差 14.5～31.5 个百分点。代码生成与多文档问答也是同样的排序，DeepSeek Flash 的平均 Pass@1 为 30.2\%，两个 Qwen 模型约为 22\%，问答中 Qwen3-8B 高于 Qwen2.5-7B。
+
+\paragraph{题越难，写得越长、截断越多}四个模型都在 MATH500 上写得最长、截断最多，在 GSM8K 上几乎不截断（图~\ref{fig:common}d）。31 种提示平均下来，三个题库的平均输出约为 80、221 与 166 Token。截断集中在难题上，这也是“简洁”和“中文作答”只在难题上提分的原因。
+
+\section{发现一【低维 · 二维关系】多写有用，但越写越不值}\label{sec:finding1}\label{sec:analysis}
+
+本节看两组二维关系，一是平均输出 Token 与准确率，二是 Token 节省率与准确率变化。
+
+\paragraph{结论}让模型多写确实能提分，但越写越不值。Qwen2.5-7B 在 GSM8K 上，输出每翻一倍，准确率约涨 15 个百分点，写到两百个 Token 以后，每多写一个 Token 只多 0.11 个百分点。反过来，只在提示末尾加半句 “but be concise”，17 组任务全部省下 11\%～58\% 的 Token，15 组准确率不降，竞赛数学上最多还提分 11.5 个百分点。预期 H1 在 Qwen2.5-7B 上得到清楚的印证。主要证据见图~\ref{fig:story-concise}、图~\ref{fig:budget-models}、图~\ref{fig:concise-mech} 与附录表~\ref{tab:app-f-concise17}，系统中对应主站图版 I、III，以及探索台“预算—准确率分面”“简洁分步对照”。
+
+\subsection{多写有用，但收益递减}
+
+\paragraph{现象}以 Qwen2.5-7B 在 GSM8K 上的 200 道题为例，只给答案时平均输出 6.5 个 Token，准确率 22.0\%，改为分步推理后准确率升至 91.5\%，配对差值 $\hat\Delta=+69.5$ 个百分点（95\% 区间 $[63.0,\,76.0]$），代价是输出增至 236.7 Token，约为前者的 36 倍。把输出长度看作推理的“预算”，准确率随预算增长，但涨得越来越慢（图~\ref{fig:story-concise}a）。7 档词数上限下，输出从几个 Token 增至七十多个时，准确率从不足 20\% 升至 82.0\%，按式~\eqref{eq:logfit} 拟合的 $R^2=0.94$。\texttt{DefaultCoT} 再多用约 160 个 Token，准确率只再提高 9.5 个百分点。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-budget-concise.pdf}}
+\caption{输出预算与准确率（a）以及 17 组简洁分步对照（b）（数据：推理与选择、多文档问答、代码生成三项实验；a 中每点 200 题）}
+\label{fig:story-concise}
+\end{figure}
+
+按式~\eqref{eq:marginal}，GSM8K 上全部 31 种提示拟合的斜率 $\beta_1=21.46$，即输出每翻一倍，准确率约增加 $21.46\ln 2\approx 14.9$ 个百分点。每多一个 Token 的收益在 $\bar T=10$ 时约为 2.1 个百分点，在 $\bar T=200$ 时只有约 0.11 个百分点。
+
+\paragraph{模型差异}这条曲线在越弱的模型上越陡（图~\ref{fig:budget-models}、图~\ref{fig:budget-fit}）。Qwen2.5-7B 最明显，三个题库的 $R^2$ 为 0.71～0.94，多写一点就多对一些。Qwen3-8B 次之，$R^2$ 为 0.42～0.63。稀疏模型几乎不靠多写，DeepSeek Flash 与 HY4 preview 在很短的提示下就能答对大多数题，6 组中有 4 组 $R^2$ 低于 0.2。HY4 preview 在 MATH500 上甚至越写越差（$\beta_1=-12.26$），写得越长，越容易撞上 800 Token 的输出上限。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-budget-models.pdf}}
+\caption{四个模型在 MATH500 上的输出预算散点（每点一种提示，每点 200 题；标签为全部 31 种提示的拟合斜率与 $R^2$）}
+\label{fig:budget-models}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\begin{minipage}[c]{0.46\linewidth}\centering
+  \includegraphics[width=\linewidth]{\detokenize{figures/charts/f-budget-r2.pdf}}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.5\linewidth}
+  \ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.25cm}>{\raggedright\arraybackslash}X@{}}
+  \toprule
+  \textbf{模型} & \textbf{预算曲线的形状} \\
+  \midrule
+  Qwen2.5-7B & 点沿拟合线排列，三个题库都接近对数律 \\
+  Qwen3-8B & 中等：短提示下已有较高准确率，曲线较平 \\
+  DeepSeek Flash & 3 个题库中有 2 个低于 0.2，MATH500 上几乎为 0 \\
+  HY4 preview & MATH500 上斜率为负：输出越长越容易截断 \\
+  \bottomrule
+  \end{tabularx}
+\end{minipage}
+\caption{各（模型，题库）对数拟合的 $R^2$（7 档词数上限，描述性）与四个模型的曲线形状}
+\label{fig:budget-fit}
+\end{figure}
+
+\subsection{加半句“简洁”：省 Token 还提分}
+
+\paragraph{结果}既然写到一定长度后再加长收益很小，那就让模型保留分步推理、只删掉冗余。\texttt{BeConcise} 只在 \texttt{DefaultCoT} 后加了半句 “but be concise”，效果却很稳定（图~\ref{fig:story-concise}b）。在推理与选择（12 组）、多文档问答（2 组）和代码生成（3 组）共 17 个组合中，17 组全部节省了 Token，节省率为 11.4\%～57.5\%。其中 15 组准确率不降，下降的两组只有 $-1.0$ 与 $-0.6$ 个百分点。
+
+限制步骤数是另一种温和的压缩（图~\ref{fig:concise-mech}b）。Qwen2.5-7B 在 GSM8K 上只允许 1 步时，准确率就从 22.0\% 恢复到 81.5\%，其余三个模型在 1 步时就已接近各自的上限。在截断较多的 MATH500 上，限制步骤数比不限制还好，\texttt{StepLimit(2)} 使 Qwen3-8B、DeepSeek Flash 与 HY4 preview 的准确率达到 77.0\%、87.5\% 与 85.0\%，比 \texttt{DefaultCoT} 高 11.5～19.0 个百分点。
+
+\paragraph{跨任务的表现}三类任务上都省了 Token（附录表~\ref{tab:app-f-concise17}）：
+\begin{itemize}
+  \item \textbf{推理与选择}\quad 节省 11.4\%～43.7\%，MATH500 上四个模型的准确率都提高了 2.0 个百分点以上。
+  \item \textbf{多文档问答}\quad 节省 26.9\% 与 44.0\%，命中率还略有提高（$+0.33$ 与 $+1.25$ 个百分点）。
+  \item \textbf{代码生成}\quad 省得最多，DeepSeek Flash 的平均输出从 662 降到 282 Token，减少 57.5\%，Pass@1 还提高了 2.9 个百分点。
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-concise-mech.pdf}}
+\caption{简洁分步的机制（a）与步骤上限（b）（数据：推理与选择实验；a 为 MATH500，条形旁的分数为“原回答被截断的题数 / 挽回的题数”；每组 200 题）}
+\label{fig:concise-mech}
+\end{figure}
+
+代码生成中，有的模型连分步推理都不需要。DeepSeek Flash 在 \texttt{NoCoT} 下的 Pass@1 为 32.6\%，平均输出 205 Token，比 \texttt{DefaultCoT} 的 29.5\% 与 662 Token 又好又省。Qwen3-8B 则不行，\texttt{NoCoT} 使它的 Pass@1 从 26.9\% 降到 12.6\%，因为近一半回答漏掉了代码块标记（\ref{sec:finding3} 节）。
+
+\paragraph{原因}提分来自原本写不完的题终于写完了。Qwen3-8B 在 MATH500 上节省 20.9\% 的 Token，准确率提高 11.5 个百分点，DeepSeek Flash 提高 7.0 个百分点。按式~\eqref{eq:delta-decomp} 逐题分解（图~\ref{fig:concise-mech}a），DeepSeek Flash 挽回 15 题、丢失 1 题，挽回的 15 题在 \texttt{DefaultCoT} 下全部被截断（$\eta=15/15$），HY4 preview、Qwen3-8B 与 Qwen2.5-7B 的 $\eta$ 分别为 13/14、18/29 与 8/14。四个模型合计挽回 72 题，其中 54 题原本被截断。看回答原文，简洁提示主要砍掉了反复验算：
+
+\CaseCard{同题对照：二进制转八进制（MATH500，记录 Z012672 与 Z012872）}{
+题目要求把 $10101001110_2$ 转为八进制（答案 \texttt{2516}）。\texttt{DefaultCoT} 下，DeepSeek Flash 第 2 步已得到 $2516_8$，随后又写下 “Step 3: Double-check by converting binary to decimal”，在第 800 个 Token 处被截断，因没有答案行而得 0 分。同一模型在 \texttt{BeConcise} 下只用 89 个 Token 就给出 \texttt{Answer: 2516}。}
+
+在几乎不截断的 GSM8K 上，四个模型省下 21.5\%～43.7\% 的 Token，准确率变化在 $-1.0$ 至 $+1.5$ 个百分点之间，省下的开销是纯赚的。
+
+\section{发现二【低维 · 二维关系】用中文作答，更短也更准}\label{sec:finding2}
+
+本节看作答语言与准确率的关系，并用截断率变化与准确率变化这组二维关系解释原因。
+
+\paragraph{结论}只把提示换成 “Respond in Chinese.”，四个模型的输出全部变短，竞赛数学上三个模型的准确率上升，Qwen3-8B 从 58.0\% 升到 69.5\%，一句话涨了 11.5 个百分点。原因很直接，同样的推导用中文写需要的 Token 更少，原来写不完、被截断的题现在写完了。截断越多的地方，中文的好处越大。预期 H2 成立。主要证据见图~\ref{fig:chinese-3tasks}、图~\ref{fig:chinese-mech} 与表~\ref{tab:chinese-decomp}，系统中对应主站图版 V，以及探索台“模型对比”。
+
+\subsection{换成中文：更短，也更准}
+
+\paragraph{现象}对全英文题干的 MATH500，只把提示改为 “Respond in Chinese.”，四个模型的平均输出都变短，三个模型的准确率上升（图~\ref{fig:chinese-3tasks}a、b）：
+\begin{itemize}
+  \item \textbf{Qwen3-8B}\quad 从 58.0\% 升至 69.5\%（$+11.5$ 个百分点）。在 MMLU-Pro 数学子集上也提高了 10.0 个百分点，截断率由 29.5\% 降至 12.5\%。
+  \item \textbf{HY4 preview}\quad 从 68.5\% 升至 74.0\%（$+5.5$）。
+  \item \textbf{Qwen2.5-7B}\quad 从 68.0\% 升至 70.5\%（$+2.5$）。
+  \item \textbf{DeepSeek Flash}\quad 从 76.0\% 变为 75.0\%（$-1.0$），它的输出只缩短了 4.4\%，几乎没从中文里省到 Token。
+\end{itemize}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-chinese.pdf}}
+\caption{从 \texttt{DefaultCoT} 改为 \texttt{ChineseCoT} 后的准确率变化（a）、输出压缩（b）与 MATH500 截断率（c）（数据：推理与选择实验，每格 200 题）}
+\label{fig:chinese-3tasks}
+\end{figure}
+
+\CaseCard{同题对照：金币问题（MATH500，记录 Z049851 与 Z054851）}{
+题目大意：7 袋金币每袋数量相同、总数超过 200，加上 53 枚后恰好能均分为 8 袋，求原来最少有多少枚（答案 \texttt{203}）。Qwen3-8B 用英文作答时逐一枚举乘法逆元，写到第 4 步时用完 800 Token 被截断，得 0 分。改用中文后，它利用 $7\equiv-1\pmod 8$ 直接化简，用 552 个 Token 写出 \texttt{Answer: 203}。两次回答的思路都正确，区别只在于是否写完。}
+
+\subsection{提分的来源：原来写不完的题写完了}
+
+\paragraph{为什么中文更省}同样的推导，用中文书写所需的 Token 更少，这与各模型分词器对中文的切分方式有关。在 800 Token 的输出上限下，省下的 Token 直接变成了把推导写完的余量。
+
+\paragraph{逐题证据}表~\ref{tab:chinese-decomp} 与图~\ref{fig:chinese-mech}a 用式~\eqref{eq:delta-decomp} 把净变化分解为挽回与丢失。三个提分模型挽回的题目中，英文作答时被截断的比例分别为 20/21、13/19 与 18/30，整体截断率也同步下降（图~\ref{fig:chinese-3tasks}c）。反过来看 DeepSeek Flash，它的截断率没有下降（23.5\% 与 24.5\%），丢失的 5 道题在中文作答时全部被截断，准确率也就没涨。截断率下降与准确率上升，在四个模型上总是同时出现或同时缺席。
+
+\begin{table}[H]
+\centering
+\caption{MATH500 上改用中文作答的挽回—丢失分解（每个模型 200 题）}\label{tab:chinese-decomp}
+\ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont
+\begin{tabular}{@{}lrrrcc@{}}
+\toprule
+\textbf{模型} & 挽回 $|\mathcal Q^{+}|$ & 丢失 $|\mathcal Q^{-}|$ & $\hat\Delta$（百分点） & 挽回题中英文截断 $\eta$ & 截断率（英 $\to$ 中） \\
+\midrule
+Qwen3-8B & 30 & 7 & $+11.5$ & 18/30 & 31.5\% $\to$ 23.5\% \\
+HY4 preview & 21 & 10 & $+5.5$ & 20/21 & 30.5\% $\to$ 23.0\% \\
+Qwen2.5-7B & 19 & 14 & $+2.5$ & 13/19 & 22.0\% $\to$ 2.5\% \\
+DeepSeek Flash & 3 & 5 & $-1.0$ & 3/3 & 23.5\% $\to$ 24.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+把范围扩大到全部 12 个（模型，题库）组合，截断率下降越多的组合，准确率提高越多，12 个点的相关系数为 $r=-0.65$（秩相关为 $-0.85$），截断率几乎不变的组合都聚在原点附近（图~\ref{fig:chinese-mech}b）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-chinese-mech.pdf}}
+\caption{中文作答的机制：MATH500 上的挽回与丢失（a），以及 12 个组合中截断率变化与准确率变化的关系（b）（数据：推理与选择实验，每点 200 题；$r$ 为描述性相关系数）}
+\label{fig:chinese-mech}
+\end{figure}
+
+Qwen2.5-7B 是一个有意思的例子。它在 MATH500 上的截断率降幅最大，由 22.0\% 降到 2.5\%，挽回了 19 题，但用中文推导时也错了 14 道原来会做的题，净涨 2.5 个百分点。只看均值，这 33 道对错发生变化的题目被压成了 2.5 个百分点，挽回—丢失分解把两个方向的变化分开了。
+
+\paragraph{什么时候用中文}长推导经常被截断时，换成中文作答是一个零成本的办法。在步骤简单、几乎不截断的 GSM8K 上，中文没有额外的好处，四个模型的准确率变化在 $-0.5$ 至 $-4.5$ 个百分点之间，不过输出照样缩短了 28\%～45\%。
+
+\section{发现三【异常现象】“只用一个词”，模型反而写得更长}\label{sec:finding3}
+
+本节对应课程要求中的“异常运行或特殊现象”。
+
+\paragraph{结论}限制越严，输出反而越长。词数上限从 10 收紧到 1 时，12 组中有 9 组的输出不降反升。最夸张的是 DeepSeek Flash，在 MATH500 上把字母上限从 100 收紧到 10，平均输出从 102 Token 涨到 521 Token，准确率从 83.5\% 跌到 38.0\%，因为它算完答案还在反复数字数，最后撞上了输出上限。代码任务里，一句“不要加多余内容”就让 Qwen3-8B 有 44\% 的回答漏掉了代码块标记，代码写对了也被判为失败。预期 H3 不成立，提示里的长度要求只是软约束。主要证据见图~\ref{fig:extreme-rebound}、图~\ref{fig:limit-ratio-token}、图~\ref{fig:limit-conseq} 与图~\ref{fig:extract-heat}，系统中对应主站图版 IV，以及探索台“输出长度分布”“代码失败的来源”。
+
+\subsection{推理任务：越限制，越啰嗦}
+
+\paragraph{现象}词数上限从 100 收紧到 10 时，各模型的平均输出如预期那样下降，但从 \texttt{WordLimit(10)} 收紧到 \texttt{WordLimit(1)} 时，12 个（模型，题库）组合中有 9 组的输出不降反升（图~\ref{fig:extreme-rebound}，阴影为反弹区间）。例如 Qwen3-8B 在 MATH500 上由 124.2 Token 增至 309.2 Token，DeepSeek Flash 在 MMLU-Pro 上由 22.0 增至 142.8。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-word-rebound.pdf}}
+\caption{四个模型随词数上限变化的平均输出（横轴为对数刻度；阴影为上限由 10 词收紧到 1 词的区间；每点 200 题）}
+\label{fig:extreme-rebound}
+\end{figure}
+
+字母上限上也是如此。定义反弹倍数
+\begin{equation}\label{eq:rebound}
+\kappa=\frac{\bar T\left(\texttt{CharLimit(10)}\right)}{\bar T\left(\texttt{CharLimit(100)}\right)},
+\end{equation}
+$\kappa>1$ 表示上限收紧后输出反而变长。12 组中有 9 组 $\kappa>1$，DeepSeek Flash 在 GSM8K 与 MATH500 上分别达到 6.8 与 5.1（图~\ref{fig:limit-ratio-token}a）。只有 Qwen2.5-7B 老老实实服从限制，只输出 3～7 个 Token。
+
+\paragraph{原因}打开 DeepSeek Flash 在 MATH500 上的单题记录，可以看到输出是怎样变长的：
+
+\CaseCard{异常运行：求 196 的正因数个数（记录 Z015404，\texttt{CharLimit(10)}）}{
+模型在前三行就完成了计算：$196=2^2\times 7^2$，因数个数为 $(2+1)(2+1)=9$。随后它围绕 “Only use 10 letters” 反复推敲：“Nine” 只有 4 个字母，要不要写成 “NINENINENI”？“Ennead” 是 6 个字母，“Novenary” 是 8 个……这样的自言自语持续了 760 多个 Token，直到 801 Token 处被截断，早已算出的答案 \texttt{9} 始终没有写出来。同一道题在 \texttt{CharLimit(100)} 下只用 25 个 Token 就答对了。}
+
+模型算出答案之后还在处理字数约束，花在约束上的输出远多于解题本身。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.96\linewidth]{\detokenize{figures/charts/f-limit-ratio-compliance.pdf}}
+\caption{字母上限收紧后的反弹倍数（a）与 Token 上限的遵从情况（b）（数据：推理与选择实验，每点 200 题）}
+\label{fig:limit-ratio-token}
+\end{figure}
+
+\paragraph{两种代价}极端约束下，两类模型都丢了分，但丢法不同（图~\ref{fig:limit-conseq}a）。一种是太听话，Qwen2.5-7B 的输出缩到原来的 12\%～17\%，没有地方推理，GSM8K 上的准确率从 61.0\% 跌至 19.5\%，与“只给答案”相当。另一种是不听话，DeepSeek Flash 与 HY4 preview 越写越长，撞上输出上限，MATH500 上的准确率分别下降 45.5 与 27.0 个百分点，截断率升至 40.0\% 与 36.0\%。
+有意思的是，不听话有时反而得分。Qwen3-8B 在“只用 1 个词”的要求下干脆回到了分步作答，在 MATH500 上平均写了三百多个 Token，三个题库的准确率都高于 \texttt{WordLimit(10)}（MATH500 上为 71.0\% 对 56.0\%）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-limit-conseq.pdf}}
+\caption{极端约束的代价（a）与 Token 上限的超限比例（b）（数据：推理与选择实验；a 中每点为一个（模型，题库）组合，b 中每格 200 条回答）}
+\label{fig:limit-conseq}
+\end{figure}
+
+\paragraph{Token 上限}直接在提示中规定 Token 数，模型也不一定照办。记超限比例 $O(L)=\frac{1}{n}\sum_u\mathbb{I}[T_u>L]$（图~\ref{fig:limit-ratio-token}b、图~\ref{fig:limit-conseq}b，附录表~\ref{tab:app-f-tokcomp}）。
+
+\textbf{几乎不照办}\quad MATH500 上 \texttt{TokenLimit(10)} 时，Qwen3-8B 与 HY4 preview 的平均输出为 205.2 与 220.1 Token，$O(10)$ 为 100\% 与 97.5\%。Qwen3-8B 在三个题库的 600 条回答全部超过 10 个 Token。
+
+\textbf{多数照办}\quad DeepSeek Flash 与 Qwen2.5-7B 的输出中位数为 9 与 6 个 Token，过半的回答守住了上限，平均值是被少数超长回答拉高的。
+
+\textbf{放宽后仍超限}\quad \texttt{TokenLimit(500)} 下，四个模型仍有 25.5\%～42.0\% 的回答超过 500 Token。
+想真正控制长度，要用接口的 \texttt{max\_tokens} 参数，提示里的长度要求只是建议。
+
+\subsection{代码任务：一句“别多写”，代码块标记就没了}
+
+格式类提示在推理题和代码题上的效果正好相反。推理与选择中，答案从 “Answer:” 一行解析，书写形式不影响评分，格式类提示反而因为压缩了输出而提分。在截断较多的 MATH500 上，除 Qwen2.5-7B 外的三个模型在五种格式提示下的准确率全部高于 \texttt{DefaultCoT}，Qwen3-8B 为 60.5\%～72.0\%（\texttt{DefaultCoT} 为 58.0\%），DeepSeek Flash 为 80.0\%～88.0\%（76.0\%），HY4 preview 为 73.5\%～83.5\%（68.5\%）。代码就没这么好运了，它必须保持可以解析的格式。
+
+代码生成中，极端格式要求破坏的主要是代码格式，算法本身写错的比例变化不大。在全部 31 种提示下（图~\ref{fig:code-errors}），断言失败占可评回答的 26.6\%～36.3\%，代码提取失败在 Qwen2.5-7B 与 Qwen3-8B 上分别占 12.3\% 与 22.1\%。
+
+\begin{figure}[!htb]
+\centering
+\begin{minipage}[c]{0.5\linewidth}\centering
+  \includegraphics[width=\linewidth]{\detokenize{figures/charts/f-code-errors.pdf}}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.47\linewidth}
+  \ReportTableStyle\fontsize{9bp}{12bp}\selectfont\setlength{\tabcolsep}{3pt}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{1.95cm}@{}}
+  \toprule
+  \textbf{模型} & \textbf{提示} & \textbf{提取失败} \\
+  \midrule
+  Qwen2.5-7B & \texttt{NoProperGrammar} & 917（95.0\%） \\
+  Qwen2.5-7B & \texttt{WordLimit(1)} & 836（86.6\%） \\
+  Qwen3-8B & \texttt{OnlyNumbers} & 763（79.1\%） \\
+  Qwen2.5-7B & \texttt{NoSpaces} & 753（78.0\%） \\
+  Qwen3-8B & \texttt{NoCoT} & 425（44.0\%） \\
+  \bottomrule
+  \end{tabularx}\\[3pt]
+  {\fontsize{8.5bp}{11bp}\selectfont 每个条件 965 条可评回答。}
+\end{minipage}
+\caption{代码生成中最常见的 8 类失败（左，31 种提示合计）与提取失败最集中的条件（右）（数据：代码生成实验，89,745 条可评回答）}
+\label{fig:code-errors}
+\end{figure}
+
+提取失败集中在少数提示上（图~\ref{fig:extract-heat}）：
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.72\linewidth]{\detokenize{figures/charts/f-extract-heat.pdf}}
+\caption{31 种提示 $\times$ 3 个模型的代码提取失败率（左）与 Pass@1（右）（\%，每格 965 条可评回答，描述性；数据：代码生成实验）}
+\label{fig:extract-heat}
 \end{figure}
 
 \begin{itemize}
-  \item \textbf{\texttt{Qwen2.5-7B-Instruct}（稳健的预算敏感型稠密基线）}：对提示词给定的输出空间最为敏感，在推理三题库上呈现出教科书般的平滑对数收益曲线（$R^2$ 达 $0.747\sim 0.912$）；在代码修复中具备较高的初稿通过率（382/492），但在无外部执行信号的“自行检查”下容易因过度自我怀疑改坏正确实现（回退 8 份），且对复杂反例的吸收上限略早于新一代同规模模型。
-  \item \textbf{\texttt{Qwen3-8B}（高上限但易受冗余与格式框定影响的新一代稠密模型）}：默认英文分步下表述偏详尽（在 \texttt{MATH500} 上英文截断率达 31.5\%），因此一旦切换 \texttt{BeConcise} 或 \texttt{ChineseCoT} 释放预算压力，得分跃升幅度居四模型之首（均净涨 $+11.5$\,pp）；在 20 篇文档首段（$+16.5$\,pp）与中段抗干扰检索，以及多轮代码反例吸收（从自检 376 份一路拉升至反例 418～421 份且保持零回退）上展现出显著的代际进步，但面对 \texttt{NoCoT} 等去解释指令时容易机械省去代码围栏触发代码块围栏提取失败与解析中断。
-  \item \textbf{\texttt{DeepSeek-V4.1-Flash}（强推理与强代码基座，但对字面苛刻约束易过度遵循）}：在算术、竞赛数学与单轮代码生成（\texttt{Pass@1} 达 30.22\%，显著领先两个 7B/8B 稠密模型逾 $7.6$\,pp）上均稳居第一梯队，且天然输出较为凝练；然而面对 \texttt{CharLimit(10)} 等自相矛盾的极端字面约束时，会因执着于严格凑足字母数而陷入长达数百 Token 的元认知自检循环。
-  \item \textbf{\texttt{HY4 preview}（高起点稀疏模型，长难题受输出天花板制约明显）}：在短中推理链条题集（如 \texttt{GSM8K} 默认分步 98.0\%）上表现优异，但在单题推导较长的 \texttt{MATH500} 上英文默认输出均值逼近 500 Token、截断率达 30.5\%，通过切换简洁或中文模板压缩约两成长度后即可稳步回收 $+4.5\sim +5.5$\,pp 的完结得分。
+  \item \textbf{\texttt{NoProperGrammar}}\quad Qwen2.5-7B 的提取失败率为 95.0\%。
+  \item \textbf{\texttt{OnlyNumbers}}\quad Qwen3-8B 的提取失败率为 79.1\%。
+  \item \textbf{\texttt{NoCoT}}\quad 连最普通的“只给答案”，Qwen3-8B 也有 44.0\% 的回答为了“不加任何多余内容”省掉了代码块标记，代码本身正确，却无法被识别（记录 Y080666）。
+  \item \textbf{\texttt{NoSpaces}}\quad 同时破坏了分词与 Python 缩进，Qwen2.5-7B 在这个提示下的 Pass@1 只有 2.5\%。
 \end{itemize}
 
-\section{实验局限性与边界条件反思}
+把图~\ref{fig:extract-heat} 左右两栏对照来看，Pass@1 很低的格子几乎都对应很高的提取失败率。DeepSeek Flash 最稳，除 \texttt{NoProperGrammar} 与 \texttt{NoSpaces} 外提取失败率都很低，Pass@1 稳定在 30\% 上下。第~\ref{sec:explore-case} 节的探索案例就是从其中几个格子出发的。
 
-尽管我们在清洗隔离与聚类重采样上做了大量规范化工作，作为一项基于固定基准题库的实证课设，本研究仍存在五方面需要清醒认识的客观局限：
+\section{发现四【高维 · 三变量交互】新模型的优势全在前面，证据放到最后就几乎追平}\label{sec:finding4}
 
-\begin{enumerate}
-  \item \textbf{观测关联不能外推为模型内部认知机制}：本实验只能观测 API 输入提示与输出文本的外部统计关联。比如可见输出没有分步标记（如 \texttt{NoCoT}）不代表模型内部隐状态没有做多跳计算；外显切换中文提分也绝不能简单等同于模型底层神经元具备所谓的内生“母语思维优势”。
-  \item \textbf{基准子集筛选偏差与任务代表性限制}：\texttt{CodePromptEval} 的 194 题与 \texttt{HumanEval+ Mini} 的 164 题均属于单文件或受控 Python 函数级任务，不包含大型工程中的跨模块重构、数据库并发或前端交互调试；因此“单反例优于多反例”的结论不能直接照搬到复杂多模块耦合故障中。
-  \item \textbf{云端托管接口与参数规模不可通约}：四个受测模型由不同云端服务商托管，底层量化精度、推理引擎批处理策略与分词器词表大小均不相同；且稠密 7B/8B 模型与稀疏 MoE 大模型之间隔着架构代差，无法仅凭这四个离散点拟合严格的“参数规模缩放定律（Scaling Law）”。
-  \item \textbf{探索性多重比较未做全族误差校正}：31 种提示策略与 6 种反馈臂之间涉及数十组两两比较，报告给出的 95\% 聚类 Bootstrap 区间均为单次比较的探索性区间（未施加 Bonferroni 或 Holm 强保守校正），对于接近零的微小差值（如多反例与单反例相差 $0.61\text{ pp}$）应视为无实质差异，不宜强排座次。
-  \item \textbf{自动判分规则对边缘语义的残留误差}：虽然我们通过 \texttt{target-function-ast-v2} 和四标尺交叉对比消除了绝大部分格式误判，但推理与问答数据集中仍有少量（如 170 条分层抽样待复核样本）非标准数学等价写法难以单纯依靠正则表达式实现百分之百无遗漏覆盖。
+本节的结论同时涉及模型、证据位置、文档数量与命中率四个数据属性，图中用颜色表示模型，横轴表示位置，分面表示文档数量。
+
+\paragraph{结论}闭卷时，Qwen2.5-7B 与 Qwen3-8B 只凭记忆的命中率是 29.0\% 与 27.5\%，起点几乎一样。给了文档之后，新一代的 Qwen3-8B 平均领先 8.9 个百分点，但这份领先几乎都压在前面：答案在第 1 篇时领先 16.5 个百分点，放到第 20 篇只领先 2.5 个，文档越多越明显。新模型强在用好排在前面的证据，排在最后的证据，两代模型差不多。预期 H4 部分成立，Qwen3-8B 呈现的是“首位优势”，不是文献中常见的 U 形。主要证据见图~\ref{fig:pos-doccount}、图~\ref{fig:docpos-9}、图~\ref{fig:pos-robust} 与图~\ref{fig:pos-pattern}，系统中对应主站图版 VI，以及探索台“证据位置矩阵”“评分分歧流图”。
+
+\subsection{领先集中在前段：第 1 位 16.5，第 20 位 2.5}
+
+\paragraph{文档数量}19 种常规提示的平均结果显示（图~\ref{fig:pos-doccount}），10 篇文档时两个模型都是首部最高、中部最低、尾部回升，两代模型的差距在三个位置上为 6.7、4.2 与 2.6 个百分点。增至 20 篇后，Qwen2.5-7B 仍是首尾高、中间低（57.6\%、53.7\%、57.4\%），Qwen3-8B 的尾部却不再回升（66.5\%、58.6\%、57.2\%）。于是在 20 篇文档时，两代模型在首部相差 8.9 个百分点，在尾部几乎没有差别（$-0.2$）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.82\linewidth]{\detokenize{figures/charts/f-doccount.pdf}}
+\caption{10 篇与 20 篇文档时首、中、尾位置的末段包含率（19 种常规提示平均，每点 3,800 条回答；阴影旁的数字为两代模型的差距）}
+\label{fig:pos-doccount}
+\end{figure}
+
+文档数的影响也因模型与位置而异（图~\ref{fig:pos-robust}b）。文档从 10 篇增到 20 篇时，Qwen3-8B 在首部几乎不受影响（$-0.8$ 个百分点），在尾部下降最多（$-5.2$，区间 $[-7.9,\,-2.6]$），Qwen2.5-7B 在三个位置上的下降幅度相近。按定义~\ref{def:interaction}，20 篇文档时首尾之间的交互效应为 $+9.1$ 个百分点（$[4.3,\,13.7]$），10 篇时为 $+4.1$，文档越多，模型与位置之间的交互越明显。
+
+\paragraph{证据位置}证据位置扫描把位置固定为 9 个精确档位（图~\ref{fig:docpos-9}），可以直接看出领先是怎样分布的：
+\begin{itemize}
+  \item \textbf{第 1 位}\quad Qwen3-8B 领先 16.5 个百分点（$[10.0,\,23.5]$）。
+  \item \textbf{第 3～18 位}\quad 领先 7.5 至 11.0 个百分点。
+  \item \textbf{第 20 位}\quad 只领先 2.5 个百分点。
+\end{itemize}
+按式~\eqref{eq:band}，前三个位置与后三个位置的平均差距相差 $\Delta_{\text{前}-\text{后}}=+6.0$ 个百分点（$[1.2,\,11.2]$），只比较首尾两个位置时为 $+14.0$ 个百分点（$[5.5,\,23.0]$），模型与证据位置之间存在明确的交互。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.86\linewidth]{\detokenize{figures/charts/f-docpos.pdf}}
+\caption{证据位置扫描：两个模型的命中率（a）与两代模型的差距 $\delta(k)$（b）（20 篇文档，\texttt{NoCoT}，每点 200 题；色带与误差线为 95\% 区间；a 的纵轴范围为 40\%～82\%）}
+\label{fig:docpos-9}
+\end{figure}
+
+两条曲线的形状也不一样。Qwen3-8B 第 1 位的命中率最高（71.0\%），比第 10 位高 9.5 个百分点，之后基本持平，是一条“首位突出”的曲线，九个位置的全距为 12.5 个百分点。Qwen2.5-7B 首尾略高、中间略低，最高是第 20 位（56.5\%），最低是第 5 位（50.0\%），全距只有 6.5 个百分点。新一代模型整体更高，对位置也更敏感。
+
+\subsection{换提示、换评分口径，结论不变}
+
+\paragraph{换提示}位置效应不是某一种提示造成的。图~\ref{fig:position-heat} 给出 19 种常规提示在两个模型、两种文档数下的命中率，Qwen3-8B 在 20 篇文档时几乎每一行都是首部最深、向右变浅，Qwen2.5-7B 的大多数行则是中部最浅。逐提示计算“首部差距减尾部差距”，19 种提示中有 18 种为正（图~\ref{fig:pos-robust}a），唯一的例外是 \texttt{DefaultCoT}（$-1.0$ 个百分点）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.92\linewidth]{\detokenize{figures/charts/f-position-heat.pdf}}
+\caption{19 种常规提示在不同文档数量与证据位置下的末段包含率（\%，每格 200 条回答，描述性；圆点标出中部低于首尾两端的行）}
+\label{fig:position-heat}
+\end{figure}
+
+\Needspace{12\baselineskip}
+\begin{wrapfigure}[11]{r}{0.49\linewidth}
+  \vspace{-8pt}
+  \centering
+  \includegraphics[width=\linewidth]{\detokenize{figures/charts/a-docpos-firstline.pdf}}
+  \caption{两个模型在 10 篇与 20 篇文档下的位置概览（首行匹配，19 种常规提示平均，每点 3,800 条回答）}
+  \label{fig:app-a-docpos-base}
+  \vspace{-4pt}
+\end{wrapfigure}
+
+\paragraph{换评分口径}改用首行匹配评分后（图~\ref{fig:app-a-docpos-base}），Qwen2.5-7B 在 10 篇与 20 篇文档下仍是中部最低，Qwen3-8B 在 20 篇文档下仍是首部最高、尾部最低，形状与末段包含口径一致。
+
+\paragraph{哪些提示不参与比较}在全部 31 种提示下，两个模型的末段包含率分别在 38.5\%～61.9\% 与 40.6\%～66.2\% 之间（附录表~\ref{tab:app-f-docqa31}）。最低的都是改变书写形式的提示，比如 Qwen3-8B 在 \texttt{NoProperGrammar} 下还有 35.3\% 的回答被截断。中文作答族也偏低，标准答案是英文实体，中文回答往往匹配不上。所以位置分析只用其余 19 种常规提示（\ref{sec:design} 节），其中两个模型最好的分别是 \texttt{StepLimit(2)}（61.9\%）与 \texttt{BeConcise}（66.2\%）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.84\linewidth]{\detokenize{figures/charts/f-pos-robust.pdf}}
+\caption{位置效应的稳健性：逐提示的首尾差距之差（a）与文档由 10 篇增至 20 篇的同题变化（b）（数据：多文档问答实验，19 种常规提示，200 题；b 的误差线为 95\% 区间）}
+\label{fig:pos-robust}
+\end{figure}
+
+\paragraph{逐题来看}按“9 个位置中答对了几个”统计（图~\ref{fig:pos-pattern}a），Qwen2.5-7B 有 78 道题（39\%）的对错随位置变化，Qwen3-8B 有 66 道（33\%）。两者的区别在于方向是否一致（图~\ref{fig:pos-pattern}b）。Qwen2.5-7B 左右摇摆，第 1 位与第 10 位的均值只差 2 个百分点，却有 38 道题的对错不同，21 道只在第 1 位答对，17 道只在第 10 位答对，大部分相互抵消。Qwen3-8B 一边倒，25 道只在第 1 位答对，只有 6 道只在第 10 位答对。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.84\linewidth]{\detokenize{figures/charts/f-pos-pattern.pdf}}
+\caption{均值背后的逐题变化：每道题在 9 个位置中答对的位置数（a），以及第 1 位与第 10 位的配对结果（b）（数据：证据位置扫描，每个模型 200 题）}
+\label{fig:pos-pattern}
+\end{figure}
+
+\CaseCard{同一段落，不同位置（NQ-Open，题目 C007）}{
+问题是“谁获得的游击手金手套奖最多”。含答案的段落位于第 1 位或第 20 位时，模型答出 Ozzie Smith，完全相同的段落移到第 10 位时，模型被相邻段落中另一位著名游击手误导，答成了 Omar Vizquel。}
+
+\section{发现五【高维 · 三变量交互】“再检查一遍”几乎没用，执行反馈才管用}\label{sec:finding5}
+
+本节的结论同时涉及模型、反馈方式、修改轮次、通过率与累计开销五个属性，图中用分面表示模型，颜色表示反馈条件，横轴表示轮次。
+
+\paragraph{结论}让模型修代码时，三件事最值得记住：
+\begin{itemize}
+  \item \textbf{“再检查一遍”几乎没用}\quad 没有执行结果时，让模型自查和让它重写一遍效果差不多，还会把本来正确的代码改坏，Qwen2.5-7B 自查四轮改坏了 8 份正确初稿。
+  \item \textbf{一句“通过 / 没通过”就能止损}\quad 只要反馈里有测试是否通过，改坏的情况基本消失。再给出具体的失败用例，Qwen3-8B 的终稿通过率从自查时的 76.4\% 升到 85.0\%。
+  \item \textbf{前两轮最值，通过就停}\quad 修复几乎都发生在前两轮，测试一通过就停手，能省下七成以上的 Token，通过率几乎不变。
+\end{itemize}
+预期 H5 成立。具体反例对新一代的 Qwen3-8B 帮助更大，Qwen2.5-7B 主要靠它知道什么时候该停手。主要证据见图~\ref{fig:codegen-passk-div}、表~\ref{tab:repair-decomp}、图~\ref{fig:repair-forest}、图~\ref{fig:repair-rounds} 与图~\ref{fig:repair-stop}，系统中对应主站图版 VII，以及探索台“独立采样的收益”“按依赖层级的通过率”。
+
+\subsection{不给反馈：多采样几次也很快到顶}
+
+代码生成实验中，每题在每种提示下独立采样 5 次。不给任何执行反馈时（图~\ref{fig:codegen-passk-div}）。
+
+\textbf{多采样收益很小}\quad DeepSeek Flash 的 Pass@1、Pass@3、Pass@5 分别为 30.22\%、33.73\% 与 34.97\%，第 5 次采样只再多 0.5～0.7 个百分点（图~\ref{fig:codegen-passk-div}a）。
+
+\textbf{换提示比重采样划算}\quad 调用次数相同时，换用 5 种不同提示可以多覆盖 2.67（DeepSeek Flash）至 7.15（Qwen3-8B）个百分点的题目（图~\ref{fig:codegen-passk-div}b，式~\eqref{eq:coverage}）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.96\linewidth]{\detokenize{figures/charts/f-codegen.pdf}}
+\caption{不给反馈时的代码生成：重复采样（a）、提示多样性（b）与依赖层级（c）（数据：代码生成实验，193 题 $\times$ 31 种提示 $\times$ 5 次；误差线为 95\% 区间）}
+\label{fig:codegen-passk-div}
+\end{figure}
+
+\textbf{难题主要难在依赖}\quad 独立函数与跨文件工程依赖之间的 Pass@1 差距为 28.95（Qwen3-8B）至 48.86（DeepSeek Flash）个百分点（图~\ref{fig:codegen-passk-div}c）。30 道独立函数题中三个模型都解出了 23 道，21 道跨文件工程题中只有 5 道被解出过（图~\ref{fig:app-f-code-story}）。
+
+193 道题中类内依赖与文件内依赖分别有 51 道与 58 道，三个模型在这两层上的 Pass@1 只有 17\%～25\%，整体通过率主要被它们拉低（附录表~\ref{tab:app-f-codedep}）。\texttt{DefaultCoT} 下的失败中，断言失败占 44.7\%～50.9\%，其次是属性错误，占 17.8\%～24.3\%（附录表~\ref{tab:app-f-codeerr}），即调用了并不存在的属性或方法，模型常常没有掌握题目所在类与模块的上下文。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.72\linewidth]{\detokenize{figures/charts/d-code-coverage.pdf}}
+\caption{三个模型在不同依赖层级上至少解出一次的题目比例（31 种提示 $\times$ 5 次采样）}
+\label{fig:app-f-code-story}
+\end{figure}
+
+多采样没用，是因为失败很“顽固”（图~\ref{fig:persist}）。以 \texttt{DefaultCoT} 为例，DeepSeek Flash 第一次采样失败的 136 道题中，只有 11 道（8.1\%）在随后 4 次中至少通过一次，两个 Qwen 模型分别为 12/140 与 10/139。5 次全部失败的题目中，五成以上每次的错误类型完全相同，函数体逐字相同的却不到 9\%。模型换了写法，错的地方没变。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-persist.pdf}}
+\caption{重复采样为什么收益有限：首次失败后的挽回（a）、错误类型的重复（b）与代码的逐字重复（c）（数据：代码生成实验，\texttt{DefaultCoT}，每个模型 193 题 $\times$ 5 次；a 的误差线为 95\% 区间）}
+\label{fig:persist}
+\end{figure}
+
+\subsection{有了执行反馈：先止损，再修好}
+
+代码修复实验在此基础上引入执行反馈。两个模型的初稿在强保留测试上分别通过 $S_0=382$（Qwen2.5-7B）与 $S_0=370$（Qwen3-8B）份。表~\ref{tab:repair-decomp} 按式~\eqref{eq:repair-decomp} 把各条件的终稿分解为修好数 $F$ 与改坏数 $B$，图~\ref{fig:repair-trajectories} 给出逐轮轨迹，图~\ref{fig:repair-mech} 给出修复率、回退率与开销。
+
+\begin{table}[H]
+\centering
+\caption{代码修复的分解：$S_4=S_0+F-B$（每个模型每种条件 $n=492$；$C_f$ 为每条轨迹的累计 Token，含输入与输出）}\label{tab:repair-decomp}
+\ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{@{}l rrrr c rrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{\textbf{Qwen2.5-7B}（$S_0=382$）} & & \multicolumn{4}{c}{\textbf{Qwen3-8B}（$S_0=370$）} \\
+\cmidrule(lr){2-5}\cmidrule(lr){7-10}
+\textbf{反馈条件} & $F$/110 & $B$/382 & $S_4$ & $C_f$ & & $F$/122 & $B$/370 & $S_4$ & $C_f$ \\
+\midrule
+独立重采样 & 11 & 14 & 379 & 2,184 & & 18 & 11 & 377 & 1,837 \\
+自行检查 & 18 & 8 & 392 & 5,644 & & 9 & 3 & 376 & 4,431 \\
+仅通过状态 & 17 & 1 & 398 & 5,814 & & 25 & 0 & 395 & 4,654 \\
+错误定位诊断 & 21 & 2 & 401 & 5,924 & & 39 & 0 & 409 & 4,909 \\
+单个失败反例 & 22 & 3 & 401 & 5,909 & & 48 & 0 & 418 & 4,904 \\
+多个失败反例 & 19 & 2 & 399 & 6,911 & & 51 & 0 & 421 & 5,671 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-repair-traj.pdf}}
+\caption{六种反馈条件下第 0～4 轮的强保留测试与公开测试通过率（每条曲线 492 条轨迹；灰色为无执行信号的条件，由浅紫、紫到黑表示反馈信息量递增；纵轴范围为 72\%～95\%）}
+\label{fig:repair-trajectories}
+\end{figure}
+
+Qwen3-8B 的终稿通过率由自行检查的 76.4\% 逐级升至多个失败反例的 85.6\%，Qwen2.5-7B 各条件的终稿通过率在 77.0\%～81.5\% 之间（图~\ref{fig:app-f-endpoints}）。从表~\ref{tab:repair-decomp} 与两组图可以读出四点。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.96\linewidth]{\detokenize{figures/charts/d-repair-endpoints.pdf}}
+\caption{六种反馈条件下初稿与终稿的强保留测试通过率（每点 492 份程序）}
+\label{fig:app-f-endpoints}
+\end{figure}
+
+\textbf{没有执行信号，修好的不多，改坏的不少。}独立重采样与自行检查都看不到测试结果，Qwen2.5-7B 分别改坏 14 份与 8 份正确初稿，Qwen3-8B 分别改坏 11 份与 3 份。Qwen3-8B 自行检查四轮、累计 4,431 Token 后只修好 9 份，比独立重采样（18 份）还少。例如 HumanEval/50 的初稿完全正确，自行检查时模型多加了一个 \texttt{if ch.isalpha()} 过滤，反而通不过含非字母字符的测试。
+
+\textbf{告知是否通过，改坏基本消失。}反馈中一旦包含 \texttt{PASS}/\texttt{FAIL}，Qwen2.5-7B 只改坏 1～3 份，Qwen3-8B 一份也没有，模型收到 \texttt{PASS} 后就不再动已经通过的代码。
+
+\textbf{具体反例对新模型更有用。}Qwen3-8B 的修好数随反馈信息量逐级上升（9、25、39、48、51），Qwen2.5-7B 一直在 17～22 之间。同样把“自行检查”换成“单个失败反例”，Qwen3-8B 提高 8.54 个百分点，Qwen2.5-7B 只提高 1.83 个百分点。
+
+\textbf{一个反例就够了。}从单个反例增加到多个反例，累计开销多出 15.6\%～17.0\%，终稿只差 $+0.61$ 与 $-0.41$ 个百分点，单个失败反例位于成本—质量平面的帕累托前沿上（图~\ref{fig:repair-mech}c）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.96\linewidth]{\detokenize{figures/charts/f-repair-mech.pdf}}
+\caption{修复率 $R^{+}$（a）、回退率 $R^{-}$（b）与开销—质量关系（c）（两个比率的分母不同，因此分栏绘制；条形旁为分子 / 分母；每个模型每种条件 492 条轨迹）}
+\label{fig:repair-mech}
+\end{figure}
+
+\paragraph{配对比较}图~\ref{fig:repair-forest} 给出两两配对比较的差值与区间（胜负平计数见附录表~\ref{tab:app-f-repair-pairs}）。对 Qwen3-8B，四种带执行信号的条件都显著好于自行检查，并随信息量递增，依次为 $+3.86$、$+6.71$、$+8.54$（$[4.88,\,12.60]$）与 $+9.15$ 个百分点。它的自行检查与独立重采样几乎没有区别（$-0.20$），没有执行信号的“再检查一遍”，效果就是重新生成一遍。对 Qwen2.5-7B，带执行信号的条件相对独立重采样都显著更好（$+3.86$ 至 $+4.47$ 个百分点）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-repair-forest.pdf}}
+\caption{第 4 轮强保留通过率的两两配对比较（差值与 95\% 区间，以 164 道题为重采样单位；实心点表示区间不含 0）}
+\label{fig:repair-forest}
+\end{figure}
+
+\paragraph{错误是怎样被修好的}图~\ref{fig:repair-flow} 把 Qwen3-8B 的公开测试状态逐轮连起来，紫色带是从失败流向通过的修复，黑色带是从通过流向失败的回退。两种条件从同一个初始分布出发（通过 395 份、输出不匹配 80 份）。自行检查四轮后，通过数只增加到 404，输出不匹配仍有 73 份。给出单个失败反例时，通过数增至 450，输出不匹配降到 34 份，修复带集中在第 1、2 轮。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-repair-flow.pdf}}
+\caption{Qwen3-8B 的错误恢复路径：公开测试状态在第 0～4 轮之间的流动（492 份程序；节点高度与程序数成正比，左右两侧的数字为第 0 轮与第 4 轮的程序数）}
+\label{fig:repair-flow}
+\end{figure}
+
+按错误类型看第一轮的修复比例（图~\ref{fig:repair-trans}），加载失败最容易修好，Qwen2.5-7B 的 12 份加载失败初稿在三种带具体信息的反馈下第 1 轮各有 8 份直接通过。最难的是数量最多的逻辑错误（输出不匹配），只告诉模型 \texttt{FAIL}，它很难猜出漏掉的边界。Qwen3-8B 的 80 份此类初稿在第一轮被修好的，多个失败反例下有 35 份，单个失败反例下 20 份，仅通过状态下 15 份，自行检查下只有 6 份。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.92\linewidth]{\detokenize{figures/charts/f-repair-trans.pdf}}
+\caption{第 0 轮到第 1 轮：各类公开测试失败被修复的份数（分子为第 1 轮通过的份数，分母为该类初稿数；颜色深浅表示比例，描述性）}
+\label{fig:repair-trans}
+\end{figure}
+
+\subsection{前两轮最值，通过就停}
+
+\paragraph{收益在前，开销在后}把轮次加进来看（图~\ref{fig:repair-rounds}），Qwen3-8B 在单个失败反例下各轮新增通过数依次为 21、15、9、3，Qwen2.5-7B 为 14、2、3、0，收益集中在前两轮。开销的走向正好相反。每一轮都要把原题、上一轮代码与反馈重新作为输入，Qwen3-8B 每轮每份程序的 Token 依次为 681、985、1,287 与 1,583，其中模型自己写出的输出始终只有约 230 Token。第 4 轮花的 Token 是第 1 轮的 2.3 倍，换来的修复只有第 1 轮的七分之一。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-repair-rounds.pdf}}
+\caption{逐轮增量（a）、逐轮开销（b）与公开—保留差距（c）（数据：代码修复实验，每个模型每种条件 492 条轨迹）}
+\label{fig:repair-rounds}
+\end{figure}
+
+\paragraph{公开测试会“放水”}按式~\eqref{eq:gap}，公开测试的通过率始终高于保留测试（图~\ref{fig:repair-rounds}c）。到第 4 轮，Qwen3-8B 在多个失败反例下两者相差 7.3 个百分点。反馈越具体，模型越容易只修到通过公开用例为止。例如 HumanEval/22 的代码用 \texttt{isinstance(x, int)} 通过了全部公开测试，模型收到 \texttt{PASS} 就停了，但 \texttt{bool} 是 \texttt{int} 的子类，含布尔值的保留测试因此失败。
+
+\paragraph{通过就停}既然收益集中在前两轮，通过公开测试之后的修改又没有信号可依，那就在代码第一次通过公开测试时停下来（图~\ref{fig:repair-stop}）。在带执行信号的四种条件下，这样做使累计 Token 减少 71\%～75\%，强保留通过率与修满四轮相差都在 0.7 个百分点以内。以 Qwen3-8B 的单个失败反例为例，累计 Token 由 4,904 降至 1,343，通过率为 84.6\% 对 85.0\%。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-repair-stop.pdf}}
+\caption{提前停止的开销与质量：实心点为“首次通过公开测试即停止”的累计 Token，空心点为固定修改四轮（数据：代码修复实验，每个模型每种条件 492 条轨迹）}
+\label{fig:repair-stop}
+\end{figure}
+
+执行信号不一定要用来改代码，也可以用来挑版本。“采样若干次、取第一个通过公开测试的版本”时，两个模型的强保留通过率都是 81.3\%，累计 Token 只有约 700。对 Qwen2.5-7B，这与最好的反馈修复（81.7\%）几乎持平，开销不到一半。对 Qwen3-8B，它比单个失败反例（84.6\%）低约 3 个百分点，新模型还是能从反馈里多修好一些代码。
+
+\section{系统探索案例：低通过率条件为何失败}\label{sec:explore-case}
+
+本节记录一次用探索台完成的分析，过程沿第~\ref{sec:requirements} 节所述的排查路径进行。
+
+\paragraph{问题}代码生成实验中，少数（模型，提示）条件的 Pass@1 远低于其他条件。只看通过率，很容易认为模型在这些提示下不会写代码，我们想确认事实是否如此。
+
+\begin{figure}[!htb]
+\centering
+\subfigure[概览：93 个条件，平均 Pass@1 为 24.97\%]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-scatter.jpg}}}\hfill
+\subfigure[框选左下角：4 个条件，平均 Pass@1 为 3.08\%]{\shot[0.485\linewidth]{\detokenize{figures/screenshots/ex-scatter-low.jpg}}}
+\caption{探索台中的一次框选：右侧结果构成由断言与运行失败为主变为代码提取失败为主}
+\label{fig:case-brush}
+\end{figure}
+
+\paragraph{探索过程}分四步完成。
+
+\textbf{第一步\quad 概览。}在“输出开销与测试表现”视图中观察全部 93 个条件、89,745 条可评回答（图~\ref{fig:case-brush}a），多数条件聚集在 Pass@1 为 14\%～32\% 的带状区域，左下角另有几个条件通过率极低，平均输出却不长。
+
+\textbf{第二步\quad 框选异常区。}按式~\eqref{eq:brush-set} 与式~\eqref{eq:brush} 联动，得到 4 个条件、3,860 条可评回答，平均 Pass@1 仅 3.08\%（图~\ref{fig:case-brush}b）。右侧的结果构成随之变了，代码提取失败为 3,269/3,860，占 84.69\%。框选中间密集区（47 个条件、45,355 条回答）时，提取失败只占 5.05\%，失败主要发生在断言与运行阶段，其中断言失败占全部回答的 33.73\%。被框选的四个条件见表~\ref{tab:case-cohort}。
+
+\begin{table}[H]
+\centering
+\caption{框选得到的四个低通过率条件（每个条件 965 条可评回答）}\label{tab:case-cohort}
+\ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{模型} & \textbf{提示} & \textbf{Pass@1} & \textbf{提取失败} & \textbf{提取失败占比} \\
+\midrule
+Qwen2.5-7B & \texttt{NoProperGrammar} & 0.73\% & 917 & 95.0\% \\
+Qwen2.5-7B & \texttt{WordLimit(1)} & 4.87\% & 836 & 86.6\% \\
+Qwen3-8B & \texttt{OnlyNumbers} & 4.25\% & 763 & 79.1\% \\
+Qwen2.5-7B & \texttt{NoSpaces} & 2.49\% & 753 & 78.0\% \\
+\midrule
+合计 & & 3.08\% & 3,269 & 84.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{第三步\quad 下钻到记录。}打开详情面板中的典型记录，可以看到两类回答，一类的代码本身正确，只是省略了代码块标记（如记录 Y080666），另一类按提示改写了表达，例如去掉了空格与换行，评测器无法从中解析出完整函数。
+
+\textbf{第四步\quad 核验。}把记录导出为 CSV 与统计表对照，\texttt{DefaultCoT} 下提取失败只占 DeepSeek Flash 可评回答的 5.0\%，在两个 Qwen 模型的前五类失败中都没有出现（附录表~\ref{tab:app-f-codeerr}），与框选的结论一致。
+
+\paragraph{结论}这些条件的通过率低，主要是因为输出格式被破坏了，算法逻辑本身出错的比例并不高。发现三在代码任务上的表述因此更具体，极端提示主要破坏的是代码的输出格式。评测代码时，提取失败与逻辑错误也应分开统计。全部 93 个条件的提取失败率见图~\ref{fig:extract-heat}。
+
+\section{综合讨论}\label{sec:discussion}
+
+\subsection{预期的检验与已有研究}
+
+\begin{itemize}
+  \item \textbf{H1 部分成立}\quad Qwen2.5-7B 的对数拟合 $R^2$ 为 0.71～0.94，稀疏模型 6 组中 4 组低于 0.2。“分步但简洁”17 组全部省 Token，15 组不降分。
+  \item \textbf{H2 成立}\quad MATH500 上三个模型提分且截断下降，截断没降的 DeepSeek Flash 没有提分。
+  \item \textbf{H3 不成立}\quad 12 组中 9 组在极端上限下输出反弹，DeepSeek Flash 在 MATH500 上反弹 5.1 倍。
+  \item \textbf{H4 部分成立}\quad Qwen3-8B 只有首位优势，没有 U 形。前后段差距之差为 $+6.0$ 个百分点，区间 $[1.2,\,11.2]$。
+  \item \textbf{H5 成立并细化}\quad 无执行信号时改坏 3～14 份正确初稿，反馈粒度的作用因模型而异，逐轮新增依次为 21、15、9、3。
+\end{itemize}
+
+五个预期的检验结果如下：
+
+五项发现放在一起看，对固定的模型，输入一侧的选择确实改变了质量与开销，影响多大随模型与任务而异。前三项发现都与输出预算有关，简洁分步与中文作答减少了截断，极端约束下，满足约束本身就消耗了输出。后两项发现显示两代模型的差距并不均匀，Qwen3-8B 的优势集中在利用前段证据与具体反例上，在尾部证据与无信号的自查上，两代模型差别很小。
+
+两代 Qwen 模型的对比贯穿了五项实验，把各处的结果放在一起，可以看出换代改进集中在哪里（表~\ref{tab:generation}）。
+
+\textbf{没有外部信息时相差不大}\quad 闭卷问答、单次代码生成、修复时只让模型自行检查，两代模型相差都在 3.5 个百分点以内，有时旧模型还略高。
+
+\textbf{有具体外部信息时新模型领先}\quad 提供位置靠前的证据或具体的失败反例时，Qwen3-8B 领先 16.5 与 3.5 个百分点。
+
+\textbf{推理题上受输出长度影响}\quad Qwen3-8B 的默认输出更长（MATH500 上平均 537 Token，Qwen2.5-7B 为 497 Token），截断更多，\texttt{DefaultCoT} 下准确率反而低 10 个百分点，加上“简洁”之后两者基本持平。
+
+\textbf{对提示更稳}\quad 在 31 种提示上取平均，Qwen3-8B 比 Qwen2.5-7B 高 23.5 个百分点（73.5\% 对 50.0\%），差距主要来自后者在限长与格式类提示下的大幅下降（表~\ref{tab:reason-summary}）。
+只用某一个条件比较两代模型，得到的结论可能完全不同。
+
+\begin{table}[H]
+\centering
+\caption{两代 Qwen 模型在各实验中的对比（准确率、命中率或通过率，\%）}\label{tab:generation}
+\ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{2.1cm}>{\raggedleft\arraybackslash}p{1.9cm}>{\raggedleft\arraybackslash}p{1.2cm}@{}}
+\toprule
+\textbf{实验} & \textbf{条件} & \textbf{Qwen2.5-7B} & \textbf{Qwen3-8B} & \textbf{差值} \\
+\midrule
+推理与选择 & GSM8K，\texttt{DefaultCoT} & 91.5 & 90.5 & $-1.0$ \\
+ & MATH500，\texttt{DefaultCoT} & 68.0 & 58.0 & $-10.0$ \\
+ & MATH500，\texttt{BeConcise} & 70.0 & 69.5 & $-0.5$ \\
+ & MMLU-Pro，\texttt{DefaultCoT} & 64.0 & 63.5 & $-0.5$ \\
+\addlinespace[2pt]
+多文档问答 & 闭卷，不提供文档 & 29.0 & 27.5 & $-1.5$ \\
+ & 20 篇文档，证据在第 1 位 & 54.5 & 71.0 & $+16.5$ \\
+ & 20 篇文档，证据在第 20 位 & 56.5 & 59.0 & $+2.5$ \\
+\addlinespace[2pt]
+代码生成 & \texttt{DefaultCoT}，Pass@1 & 26.5 & 26.9 & $+0.4$ \\
+\addlinespace[2pt]
+代码修复 & 初稿（强保留测试） & 77.6 & 75.2 & $-2.4$ \\
+ & 自行检查四轮后 & 79.7 & 76.4 & $-3.3$ \\
+ & 单个失败反例四轮后 & 81.5 & 85.0 & $+3.5$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+与已有研究相比，本项目的结果有同有异。在输出要求方面，Lee 等人观察到准确率主要随输出长度变化~\cite{lee2025token}。我们在 Qwen2.5-7B 上得到相同的规律，但它在两个稀疏模型上很弱。在 800 Token 的上限下，压缩提示的提分有很大一部分来自截断的减少，这在不设上限的评测中看不到。在证据布局方面，Liu 等人发现长上下文中段的信息利用最差，命中率呈 U 形~\cite{liu2024lost}。Qwen2.5-7B 的曲线方向与此一致，Qwen3-8B 只有首位优势，位置曲线的形状会随模型换代而改变。在执行反馈方面，Huang 等人指出没有外部反馈时模型难以改正推理错误~\cite{huang2024self}，Olausson 等人与 Chen 等人表明代码修复的效果取决于反馈质量~\cite{olausson2024,chen2024selfdebug}。我们把终稿变化进一步分解为修复与回退，发现最简单的“是否通过”就能消除绝大部分回退，反馈粒度的边际价值则取决于模型。
+
+\subsection{对评测方法的启示}
+
+除了关于模型的结论，这个项目在评测方法上也留下了四点经验，每一点都能在数据中找到对应。
+
+\textbf{评分口径会改变结论的方向。}多文档问答中，同一组回答按首行匹配与按全文包含评分，分步推理的效果分别是 $-8.2$ 与 $+8.2$ 个百分点。最极端的是 \texttt{StepLimit(5)}，两个模型的首行匹配都只有 5.2\%，末段包含却在 61\% 以上，这类回答的首行是第一步推理，答案在最后。另外，两个模型共有 8,624 与 11,415 条已经答对的回答被末行精确匹配判错。代码评测如果不做规范化，合法的类方法会被判为语法错误，题目 \texttt{T149} 的 465 条回答也会被记为模型失败。
+
+\textbf{同一道题的回答并不独立。}推理题合并四个模型时，设计效应在 19.8 到 43.1 之间，按回答数计算的区间只有按题计算时的三分之一到六分之一，不少看似显著的差异其实不能与 0 区分。
+
+\textbf{均值会掩盖方向相反的变化。}中文作答下 Qwen2.5-7B 挽回 19 题、丢失 14 题，位置实验中有 38 道题的对错在第 1 位与第 10 位之间互换，Qwen2.5-7B 自行检查修好 18 份初稿的同时改坏了 8 份。把变化拆成两个方向之后，机制才看得清楚。
+
+\textbf{用于反馈的测试不能再用于评分。}第 4 轮时公开测试与保留测试的通过率相差最多 7.3 个百分点，只用公开测试会高估修复的效果。
+
+\subsection{实践建议与模型特点}
+
+五项发现可以归纳为四条建议，每条都注明了适用条件。
+
+\begin{enumerate}[label=\textbf{建议\arabic*}, leftmargin=4.2em, itemsep=0.2em]
+  \item \textbf{推理与问答默认使用“分步但简洁”。}要控制成本，调整接口的 \texttt{max\_tokens} 比在提示中要求“只用 10 个字”可靠，前者是硬约束，后者只是软约束，过严时反而会让输出变长。
+  \item \textbf{长推导频繁被截断时，可以试试中文作答或限制步骤数。}这只对截断是主要失分原因的任务有效，截断不多的任务不会因此受益。
+  \item \textbf{组织多文档上下文时，把最可靠的证据放在最前面。}文档越多越要注意，尽量不要把关键证据埋在中段或末尾。
+  \item \textbf{调试代码时提供第一个失败用例，公开测试通过后就停止修改。}前两轮最划算。测试通过不等于代码正确，重要的代码仍需要更完整的测试。
 \end{enumerate}
 
-\section{后续系统演进方向}
+四个模型各有特点，全部策略下的得分见附录表~\ref{tab:app-f-reasoning-93}。
 
-顺着本次课设搭建好的“知微”架构，后续可以从三个方向继续深化：一是\textbf{接入本地 JSONL 对话日志拖拽导入模块}，让用户把自己在 Cursor、Claude Code 或日常聊天窗口导出的真实会话拖进浏览器，实时复用本系统的规则分类器生成个人 Token 效率与重试诊断面板；二是\textbf{引入基于语法树控制流的代码修改热力视图}，把目前基于文本行的 Diff 抽屉升级为函数 AST 节点级修改演化图，更直观地定位模型在哪些分支条件上反复打转；三是\textbf{拓展工具调用链多智能体序列分析}，将当前针对 HTTP 重试与单函数沙箱修复的前缀树推广到包含搜索、读写文件与终端执行的完整 Agent 轨迹可视分析。
+
+\paragraph{Qwen2.5-7B}对输出空间最敏感，也最听话。三个题库上都是典型的对数预算曲线，极端限长下严格服从，准确率随之骤降。修代码时没有执行信号就会改坏正确初稿，有了“通过与否”之后，再具体的反馈也帮助不大。
+
+\paragraph{Qwen3-8B}能力上限更高，但默认输出偏长，容易被截断。MATH500 英文作答的截断率为 31.5\%，改成简洁或中文作答都能提高 11.5 个百分点。利用排在前面的证据和失败反例的能力明显强于上一代，但在 \texttt{NoCoT} 下常漏掉代码块标记。
+
+\paragraph{DeepSeek Flash}推理与代码最强，单轮代码 Pass@1 为 30.22\%，比两个稠密模型高 7.6 个百分点以上。它的问题是会过度执行字面约束，\texttt{CharLimit(10)} 下花几百个 Token 反复核对字数。
+
+\paragraph{HY4 preview}起点很高，GSM8K 默认得分 98.0\%。长题受输出上限制约，MATH500 英文默认输出约 500 Token、截断率 30.5\%，预算曲线的斜率为负。
+
+\section{局限与展望}\label{sec:limitations}
+
+\subsection{结论的适用范围}
+
+我们按四类常见的有效性威胁检查了结论，下面列出已经采取的措施与仍然存在的限制。
+
+
+\paragraph{构念效度}即测的是不是想测的。自动评分可能把格式问题记成推理错误，把“截断”与“答不出”混在一起。我们让四套问答评分并存，把提取失败与断言失败分开，结果状态按顺序判定，并分层抽样复核。仍然存在的限制是，输出形态与错误类型的分类规则由我们设定。
+
+\paragraph{内部效度}即差异能否归因于被操控的因素。题目难度、初稿的偶然性与测试泄漏都可能造成假象。我们用组内对照与同题配对，六种反馈条件共用初稿，公开测试与保留测试隔离。仍然存在的限制是，四个模型由不同服务商托管，分词器与推理引擎各不相同。
+
+\paragraph{外部效度}即结论能否推广。我们在三个题库、四类任务上重复验证。仍然存在的限制是，代码基准都是函数级任务，只有 4 个模型，其中参数量可比的只有 2 个。
+
+\paragraph{统计结论效度}即会不会把偶然当规律。我们用以题为单位的配对 Bootstrap，预期与判定方式先于采集写定。仍然存在的限制是，每个题库只有 200 道题，推理与问答在温度 0 下单次采样，区间没有做多重比较校正。
+
+其中两点影响较大。
+
+\textbf{结论以 800 Token 的输出上限为前提。}发现一中“简洁带来提分”和发现二的全部结论，都建立在相当比例的回答被截断之上，上限放宽到足以写完所有推导时，这些提分预计会缩小甚至消失，只剩下节省 Token 的作用，相应数值不能直接推广到其他上限。
+
+\textbf{结论是描述性或相关性的。}逐题分解说明了提升来自哪些题目，但我们没有做只改变截断的干预实验，提前停止的分析也是对已有轨迹的事后回放。
+
+系统本身也有局限。它展示的是离线生成的匿名快照，加入新数据需要重新运行清洗、统计与构建脚本，不能在页面上直接导入。探索台的雷达图与平行坐标只适合概览，精确比较仍要回到带区间的图或附录中的统计表。报告中的系统截图是压缩过的版本，细节以实际运行的系统为准。
+
+\subsection{后续工作}
+
+最先要做的是补上因果证据。与截断有关的两项发现都建立在 800 Token 这一档输出上限之上，下一步可以对同一批题目设置多档上限，检验放宽上限后简洁分步与中文作答的提分是否消失。其次是扩大样本，增加题量，加入同一系列不同规模的模型，再看模型规模与提示效果的关系。代码方面，可以加入跨文件的工程任务与更多模型，检验“反馈粒度的价值取决于模型”是否仍然成立。系统方面，可以支持导入本地 JSONL 对话日志，让使用者用同样的分类规则诊断自己的使用情况，并把路径分析推广到包含检索、文件读写与终端执行的多工具智能体轨迹。
+
+
+\paragraph{小结}五条预期中，H2 与 H5 成立，H1 与 H4 部分成立，H3 被数据否定。这些结论有区间、有逐题分解，也能在系统中下钻到原始回答核对。接下来要做的，是在更多输出上限、更多模型与更真实的任务上检验它们，把“观察到”推进到“验证了”。

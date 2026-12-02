@@ -1,38 +1,30 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=3pt]{standalone}
 \input{diagram-style}
 \begin{document}
-\begin{tikzpicture}
-  % 四层架构：每层留足顶部标题空间与垂直间距
-  \grp{(0,0)}{(15.0,-2.0)}{L4 零依赖交互可视化前端层（app/）}
-  \node[na, minimum width=30mm] (f1) at (1.85,-1.25) {\nt{五球时空入口}{zhiwei-gate.js}};
-  \node[na, minimum width=34mm] (f2) at (5.50,-1.25) {\nt{五屏联动主视图}{zhiwei.js + 原生 SVG}};
-  \node[n, minimum width=30mm]  (f3) at (9.20,-1.25) {\nt{抽屉与数据表}{真实代码 Diff 与明细}};
-  \node[n, minimum width=32mm]  (f4) at (12.95,-1.25) {\nt{兼容探索图册}{explore / legacy.html}};
-
-  \grp{(0,-2.45)}{(15.0,-4.45)}{L3 静态构建与匿名快照层（scripts/system/ \& app/data/）}
-  \node[n, minimum width=41mm] (b1) at (2.50,-3.70) {\nt{构建与版本管线}{build\_web\_app.py}};
-  \node[n, minimum width=45mm] (b2) at (7.45,-3.70) {\nt{核心科研 JSON 快照}{summary / charts / repair}};
-  \node[n, minimum width=42mm] (b3) at (12.45,-3.70) {\nt{SHA-256 防漂移校验}{coursework / reconstruction}};
-
-  \grp{(0,-4.90)}{(15.0,-6.90)}{L2 离线清洗、统计与科研绘图层（scripts/ \& experiments/）}
-  \node[n, minimum width=41mm] (p1) at (2.50,-6.15) {\nt{清洗与规则分类}{classify\_and\_audit.py}};
-  \node[n, minimum width=45mm] (p2) at (7.45,-6.15) {\nt{聚类 Bootstrap 与配对统计}{5,000 次重采样 / 95\% CI}};
-  \node[n, minimum width=42mm] (p3) at (12.45,-6.15) {\nt{出版级 SVG 图稿生成}{story / repair\_extension}};
-
-  \grp{(0,-7.35)}{(15.0,-9.35)}{L1 原始字节冻结与规范数据层（data/raw/ \& data/processed/）}
-  \node[n, minimum width=41mm] (d1) at (2.50,-8.60) {\nt{原始日志冻结}{405+ 不可变制品}};
-  \node[n, minimum width=45mm] (d2) at (7.45,-8.60) {\nt{21 列统一匿名特征}{all\_records.csv.gz (248,586)}};
-  \node[n, minimum width=42mm] (d3) at (12.45,-8.60) {\nt{代码反馈补充表}{24,600 条独立保存}};
-
-  \draw[a] (d1.north) -- (p1.south);
-  \draw[a] (d2.north) -- (p2.south);
-  \draw[a] (d3.north) -- (p3.south);
-  \draw[a] (p1.north) -- (b1.south);
-  \draw[a] (p2.north) -- (b2.south);
-  \draw[a] (p3.north) -- (b3.south);
-  \draw[a] (b1.north) -- (f1.south);
-  \draw[a] (b2.north) -- (f2.south);
-  \draw[a] (b2.north) -- (f3.south);
-  \draw[a] (b3.north) -- (f4.south);
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \foreach \y/\t in {39/前端层, 26/构建层, 13/计算层, 0/数据层} {
+    \draw[band] (-2,\y-5.5) rectangle (138,\y+5.5);
+    \node[bandtitle] at (9,\y) {\t};
+  }
+  \node[n=32mm] (d1) at (40,0) {\nt{原始日志}{只读 · 登记 SHA-256}};
+  \node[n=32mm] (d2) at (80,0) {\nt{统一特征表}{21 个字段 · 匿名化}};
+  \node[n=32mm] (d3) at (120,0) {\nt{代码修复实验表}{同一字段规范}};
+  \node[n=32mm] (c1) at (40,13) {\nt{清洗与规则分类}{缺失处理 · 评分校正}};
+  \node[n=32mm] (c2) at (80,13) {\nt{统计推断}{配对 Bootstrap · Pass@$k$}};
+  \node[n=32mm] (c3) at (120,13) {\nt{统计图导出}{各专题 SVG / PDF}};
+  \node[na=32mm] (b1) at (60,26) {\nt{匿名 JSON 快照}{汇总统计 · 区间 · 案例}};
+  \node[n=32mm] (b2) at (120,26) {\nt{一致性校验}{数据与图稿摘要比对}};
+  \node[n=24mm] (f1) at (32,39) {\nt{主站}{五屏 · 原生 SVG}};
+  \node[n=24mm] (f2) at (62,39) {\nt{探索台}{四个图表库}};
+  \node[n=24mm] (f3) at (92,39) {\nt{图册页}{44 幅统计图}};
+  \node[n=24mm] (f4) at (122,39) {\nt{本地启动}{Python 标准库}};
+  \draw[a] (d1) -- (c1); \draw[a] (d2) -- (c2); \draw[a] (d3) -- (c3);
+  \draw[a] (c1.north) |- ($(b1.south)+(-6,-2.2)$) -- ++(0,2.2);
+  \draw[a] (c2.north) |- ($(b1.south)+(6,-2.2)$) -- ++(0,2.2);
+  \draw[a] (c3) -- (b2);
+  \draw[da] (b2) -- (b1);
+  \draw[a] (b1.north) -- ++(0,2.5) -| (f1.south);
+  \draw[a] (b1.north) -- ++(0,2.5) -| (f2.south);
+  \draw[a] (b2.north) -- ++(0,2.5) -| (f3.south);
 \end{tikzpicture}
 \end{document}

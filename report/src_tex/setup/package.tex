@@ -28,6 +28,7 @@
 \usepackage{enumitem}
 \usepackage{calc}
 \usepackage{float}
+\usepackage{framed}
 \usepackage{bm}
 \usepackage[amsmath,thmmarks,hyperref]{ntheorem}
 \usepackage{CJKnumb}
@@ -117,26 +118,74 @@ tabsize=2
 
 \usepackage{caption}
 \DeclareCaptionFont{reportcaption}{\fontsize{10.5bp}{12.6bp}\selectfont}
-\captionsetup{font=reportcaption,labelfont=bf,skip=6pt}
+\captionsetup{font=reportcaption,labelfont=bf,labelsep=quad,skip=6pt}
 \captionsetup[table]{position=top,skip=6pt}
 \captionsetup[figure]{position=bottom,skip=6pt}
 
 % 紧凑实验摘录与对比信息卡（左侧细色条 + 浅灰底衬，避免正文堆砌大表格）
-\definecolor{zwaccent}{HTML}{4A39B8}
-\definecolor{zwtint}{HTML}{F7F7FC}
-\definecolor{zwborder}{HTML}{DCDCE8}
+% 配色：紫色（与系统界面主色一致）作强调，其余为黑、白、灰
+\definecolor{zwpurple}{HTML}{4A39B8}
+\colorlet{zwaccent}{zwpurple}
+\definecolor{zwtint}{HTML}{F6F6F6}
+\definecolor{zwborder}{HTML}{DDDDDD}
+\definecolor{zwpurpletint}{HTML}{F5F3FC}
+\definecolor{zwpurpleborder}{HTML}{DDD8F2}
 \newcommand{\CaseCard}[2]{%
   \par\smallskip\noindent
   \begin{tikzpicture}
     \node[inner xsep=9pt, inner ysep=6.5pt, text width=\dimexpr\linewidth-20pt\relax,
           fill=zwtint, draw=zwborder, line width=0.45pt, rounded corners=1.5pt, align=justify] (box) {%
-      {\setlength{\parfillskip}{0pt plus 1fil}\setlength{\parindent}{0pt}%
-       \fontsize{10.5bp}{13.6bp}\selectfont\textbf{\color{zwaccent}#1}\par\vspace{2.5pt}#2}%
+      {\setlength{\parfillskip}{0pt plus 0.75\linewidth}\setlength{\parindent}{0pt}%
+       \fontsize{10.5bp}{13.6bp}\selectfont\textbf{#1}\par\vspace{2.5pt}#2}%
     };
-    \draw[zwaccent, line width=2.2pt] (box.north west) -- (box.south west);
+    \draw[black!55, line width=2pt] (box.north west) -- (box.south west);
+  \end{tikzpicture}\par\smallskip
+}
+\newcommand{\FormalBox}[2]{%
+  \par\smallskip\noindent
+  \begin{tikzpicture}
+    \node[inner xsep=10pt, inner ysep=7pt, text width=\dimexpr\linewidth-22pt\relax,
+          fill=zwpurpletint, draw=zwpurpleborder, line width=0.5pt, rounded corners=2pt, align=justify] (fbox) {%
+      {\setlength{\parfillskip}{0pt plus 0.78\linewidth}\setlength{\parindent}{0pt}%
+       \fontsize{10.8bp}{15.2bp}\selectfont{\color{zwpurple}\textbf{#1}}\par\vspace{2.5pt}#2}%
+    };
+    \draw[zwpurple, line width=2.4pt] (fbox.north west) -- (fbox.south west);
   \end{tikzpicture}\par\smallskip
 }
 \setlength{\columnsep}{12pt}
 
+
+
+
+% ---------------------------------------------------------------- 第七轮新增：定义、算法与若干排版辅助
+% 编号的“定义”环境：标题加粗着色，正文直立；可选参数写在全角括号内
+\makeatletter
+\newtheoremstyle{zwdef}%
+  {\item[\hskip\labelsep \theorem@headerfont ##1\ ##2\theorem@separator]}%
+  {\item[\hskip\labelsep \theorem@headerfont ##1\ ##2（##3）\theorem@separator]}
+\makeatother
+\theoremstyle{zwdef}
+\theoremheaderfont{\bfseries}
+\theorembodyfont{\normalfont}
+\theoremseparator{\hspace{0.6em}}
+\theoremsymbol{}
+\theorempreskip{5pt plus 1pt minus 1pt}
+\theorempostskip{4pt plus 1pt minus 1pt}
+\newtheorem{definition}{定义}
+
+% 算法浮动体：只用 float 宏包实现，不引入额外依赖
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{算法}
+\newcommand{\algkw}[1]{\textbf{#1}}
+\newcommand{\algind}{\hspace*{1.5em}}
+\newcommand{\algcmt}[1]{\hfill{\color{black!55}$\triangleright$\ #1}}
+\newenvironment{algolines}{%
+  \renewcommand{\baselinestretch}{1.12}\fontsize{10.5bp}{13.4bp}\selectfont
+  \begin{enumerate}[label={\fontsize{8.5bp}{10bp}\selectfont\color{black!55}\arabic*:},leftmargin=2.3em,labelsep=0.7em,itemsep=0.5pt,topsep=1pt,parsep=0pt]%
+}{\end{enumerate}}
+
+% 表格中的勾
+\newcommand{\Yes}{\ensuremath{\checkmark}}
 
 \makeatletter

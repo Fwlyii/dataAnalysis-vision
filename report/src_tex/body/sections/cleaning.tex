@@ -1,75 +1,141 @@
-\section{异构日志清洗、21 列特征归并与评分器迭代修正}\label{sec:cleaning}
+\section{数据清洗与行为分类}\label{sec:cleaning}
 
-\subsection{异构源日志解析与 21 列统一匿名 Schema}
+清洗流程见图~\ref{fig:data-pipeline}，下面依次说明统一表示与缺失值、行为分类和评分口径校正三个环节。
 
-把六批次原始日志摆在一起时，我们面临的第一个脏活就是格式对齐：推理实验保存的是带源评分与复核标记的宽表，文档问答包含 46 列 HTTP 重试与四套匹配指标，代码生成是逐样本 JSONL 加独立沙箱评测文件，而代码修复还存在父子轮次引用链。为此，我们在 \texttt{scripts/cleaning/} 下搭建了分阶段清洗归并流水线（图~\ref{fig:data-pipeline}）。
-
-\begin{figure}[!htbp]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.95\linewidth]{\detokenize{figures/diagrams/d04-data-pipeline.pdf}}
-\caption{从异构原始 JSONL 日志到 21 列统一匿名特征表与静态快照的清洗流程}
+\includegraphics[width=0.94\linewidth]{\detokenize{figures/diagrams/d04-data-pipeline.pdf}}
+\caption{从原始日志到统一特征表的清洗流程}
 \label{fig:data-pipeline}
 \end{figure}
 
-\Needspace{15\baselineskip}
-\begin{wrapfigure}{r}{0.46\linewidth}
-\vspace{-8pt}
+\subsection{统一表示与缺失值}
+
+各实验的原始日志格式差别很大。推理实验是带源评分的宽表，文档问答有 46 列，含 HTTP 重试记录与四套评分，代码生成是逐样本 JSONL 加独立的评测文件，代码修复还要保存每一轮与上一轮的引用关系。对每个实验 $e$，清洗脚本定义一个映射 $\sigma_e$，把原始记录变换为同一套 21 个字段。字段名、类型与缺失值的写法在动手之前就约定好了，空单元格表示空值，布尔值统一为小写，时间戳统一为 UTC。
+
+清洗表只按实际响应计数。代码修复中六种反馈条件共用同一份初稿，若按“条件 $\times$ 版本”展开，每份初稿会出现 6 次：
+\begin{equation}\label{eq:physical}
+\underbrace{6\times 984\times 5}_{\text{逻辑视图}\ =\ 29{,}520}\ -\ \underbrace{5\times 984}_{\text{重复的初稿}}\ =\ 24{,}600 .
+\end{equation}
+其中 $984=2\times164\times3$ 是两个模型的初稿总数。清洗表中每份初稿只有一条记录，六条轨迹与它的关系通过父记录键保存。各任务也保留自己的主指标名称（\texttt{metric\_name}），不同任务的指标不合并为“总分”。统一特征表共 248,586 条记录，由推理与选择（74,400）、多文档问答（74,800）、证据位置扫描（3,600）、代码生成（90,210）四项实验与代码修复预实验（5,576）的清洗表合并而成。正式代码修复实验的清洗表另有 24,600 行、26 列，单独登记摘要与校验（附录表~\ref{tab:app-a-tables}）。
+
+统一特征表有 5 个实验、21 个字段，共 105 个审计单元，其中 28 个存在空值。对记录 $i$ 的字段 $a$，空值 $x_{i,a}=\varnothing$ 只可能来自三种原因，处理方式各不相同（图~\ref{fig:missing-audit}）。各单元的缺失率为
+\begin{equation}\label{eq:missing}
+\mu_{e,a}=\frac{1}{n_e}\sum_{i:\,e_i=e}\mathbb{I}\left[x_{i,a}=\varnothing\right],
+\end{equation}
+其中 $n_e$ 为实验 $e$ 的记录数。
+
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=\linewidth]{\detokenize{figures/charts/c07-missingness-audit.pdf}}
-\caption{21 列统一特征在五类实验中的非空完备率审计}
+\begin{minipage}[c]{0.44\linewidth}\centering
+  \includegraphics[width=\linewidth]{\detokenize{figures/charts/f-missing.pdf}}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.53\linewidth}
+  \ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.55cm}>{\raggedright\arraybackslash}X@{}}
+  \toprule
+  \textbf{空值的原因} & \textbf{含义、例子与处理} \\
+  \midrule
+  结构性不适用\newline（25 个单元） & 字段不属于该实验，例如推理记录没有证据位置。\textbf{不进入任何分母。} \\
+  \addlinespace[3pt]
+  源端未记录\newline（2 个单元） & 字段适用但原始日志没有保存：推理与代码生成的历史日志没有请求时间戳。涉及该字段的统计\textbf{只在有记录的子集上进行。} \\
+  \addlinespace[3pt]
+  有效性排除\newline（1 个单元） & 记录存在但评测不成立：题目 \texttt{T149} 的参考答案在沙箱中也无法通过，465 条回答的得分记为空。\textbf{从分母中移除，不能记为 0。} \\
+  \bottomrule
+  \end{tabularx}
+\end{minipage}
+\caption{各字段在各实验中的缺失率（左，\%，浅灰为无缺失）与空值的三类原因（右）（数据：统一特征表，248,586 条记录）}
 \label{fig:missing-audit}
-\vspace{-10pt}
+\end{figure}
+
+校验脚本禁止用 0 填补空值，图~\ref{fig:missing-audit} 中的每一处空值都归入了三类原因之一。
+
+\subsection{行为分类}\label{sec:classify}
+
+本项目定义了三套行为分类，都采用有序的判定规则，自上而下依次判定，前面的条件优先，每条回答恰好属于一个类别。
+
+\paragraph{回答的外显形态}对推理与文档问答的 149,200 条回答，按下式标注回答 $y$ 的形态：
+\begin{equation}\label{eq:style}
+\operatorname{style}(y)=
+\begin{cases}
+\text{空回答}, & |y|=0,\\
+\text{显式步骤}, & n_{\text{step}}(y)>0,\\
+\text{项目符号}, & y\ \text{含列表标记},\\
+\text{无标记多行}, & n_{\text{line}}(y)>1,\\
+\text{单行短答}, & \text{其余情况},
+\end{cases}
+\end{equation}
+其中 $n_{\text{step}}$ 为 “Step 1”“第一步” 等步骤标记的个数，$n_{\text{line}}$ 为非空行数。这套分类只描述回答的外在形式，不涉及推理是否正确。
+
+\paragraph{结果状态}每条回答按顺序判定为请求失败、长度截断、答案无法解析或正常判分。截断先于“无法解析”判定，被截断且提取不出答案的回答记为截断。推理与选择的 74,400 条回答中，正常判分 70,480 条（94.7\%），长度截断 3,309 条（4.4\%），未截断但答案无法解析的 611 条（0.8\%）。
+
+\paragraph{代码失败的阶段}代码任务的失败按评测流程中最先出错的阶段归类，依次是提取 $\to$ 语法解析 $\to$ 模块加载 $\to$ 运行 $\to$ 断言，运行阶段再按异常类型细分，共 14 类。这样，算法逻辑错误（断言失败）与输出格式被破坏（提取失败）就分开了。
+
+\paragraph{分类结果}外显形态的分布随提示变化很大（图~\ref{fig:style-dist}）。全部回答中，无标记多行占 56.7\%，单行短答占 19.0\%，带显式步骤标记的只占 13.6\%。限制步骤数的提示最容易让模型写出显式步骤（94.6\%），直接要求分步推理时只有 39.7\%，“分步但简洁”为 32.9\%，只给答案时有 61.2\% 是单行短答。截断率也随提示族明显变化，分步推理为 15.3\%，简洁分步降到 10.7\%，只给答案为 3.5\%。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-style-dist.pdf}}
+\caption{推理与选择实验中各提示族的回答外显形态分布与截断率（数据：推理与选择实验，74,400 条回答）}
+\label{fig:style-dist}
+\end{figure}
+
+截断与代码失败在模型之间的分布也很不均匀（图~\ref{fig:result-state}）。截断集中在 MATH500 与 MMLU-Pro 上，GSM8K 几乎没有，HY4 preview 在 MATH500 上的截断率最高，为 14.4\%。代码生成中，三个模型的断言失败都在 27\%～36\% 之间，差别主要在提取失败，DeepSeek Flash 为 5.4\%，Qwen2.5-7B 为 12.3\%，Qwen3-8B 为 22.1\%。第~\ref{sec:finding2} 节对截断的分析、第~\ref{sec:finding3} 节对格式破坏的分析，分别从这两组差异出发。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-result-state.pdf}}
+\caption{行为分类的结果：推理与选择的截断率（a）与代码生成的结果构成（b）（数据：推理与选择 74,400 条；代码生成 89,745 条可评回答）}
+\label{fig:result-state}
+\end{figure}
+
+\subsection{评分口径校正}\label{sec:scoring}
+
+自动评分在三处容易产生系统性偏差。正式分析之前，我们逐一抽样核对并做了校正，每一处校正都保留原始分数，另起一列记录校正后的结果。
+
+\Needspace{14\baselineskip}
+\begin{wrapfigure}[15]{l}{0.40\linewidth}
+  \vspace{-10pt}
+  \centering
+  \includegraphics[width=\linewidth]{\detokenize{figures/diagrams/d10-ast-v2-pipeline.pdf}}
+  \caption{代码评测中的目标函数四步规范化流程}
+  \label{fig:ast-v2}
+  \vspace{-6pt}
 \end{wrapfigure}
 
-归并脚本 \texttt{build\_unified\_features.py} 将所有物理响应映射为结构统一的 21 列压缩表 \texttt{all\_records.csv.gz}，同时导出记录血缘表 \texttt{record\_lineage.csv.gz}。在这套 Schema 中，我们坚持了三条清洗铁律：
+\paragraph{代码生成：先规范化，再评测}基准中不少目标函数是类的实例方法，参考代码自带 4 格缩进，模型也常在函数外写 \texttt{import} 与辅助函数。若不做预处理直接评测，合法代码极易被误判。评测器因此按四步顺序规范化后再执行（图~\ref{fig:ast-v2}，完整代码见附录~\ref{app:code}）：第一步提取目标函数，将代码提取失败与逻辑断言失败明确分开，避免把格式问题与算法错误混为一谈；第二步去除公共缩进，避免合法的类方法直接交给 \texttt{ast.parse} 时被误判为语法错误；第三步把顶层导入与辅助函数迁入函数体，并从参考函数继承类型注解与装饰器，防止函数体因找不到外部依赖而被判为名称错误；第四步先在禁网、仅可写临时目录的受限沙箱中运行各题参考实现，再评测模型输出，避免把环境本身无法通过的坏题记为模型失败。
 
-一是\textbf{物理去重记账}。在代码修复任务里，六个反馈臂的第 0 轮共享同一份初稿生成结果；归并脚本仅将该物理初稿写入一次，通过 \texttt{parent\_record\_key} 维护分叉拓扑，绝不把 6,560 行逻辑展开视图重复混入物理响应总账单。
+按此规范逐题核验后，题目 \texttt{T149} 的参考答案在禁网条件下无法通过，归入有效性排除，从分母中移出其 465 条记录。其余 193 道题在 3 个模型、31 种提示与 5 次独立采样下的可评回答总数为
+\begin{equation}\label{eq:n-eval}
+n_{\text{可评}} = 3\times 31\times 5\times(194-1) = 89{,}745 .
+\end{equation}
 
-二是\textbf{原生指标分列命名、严禁跨任务混算}。每条记录以 \texttt{metric\_name} 明确标注其原生主指标（如推理为 \texttt{source\_score}、文档问答为 \texttt{final\_answer\_contains}、代码生成为 \texttt{test\_pass}、代码修复为 \texttt{base\_and\_heldout\_pass}），从表结构上阻止把代码单元测试通过率与开放问答字符串包含率混成一个毫无物理意义的“总分”。
+\paragraph{多文档问答：四套评分并存}问答保留了首行匹配、末行精确匹配、末段包含与全文包含四套评分。首行匹配不适合先推理后作答的回答，末行精确匹配会因为多一个句号而判错，全文包含又会把推理中顺带提到的候选算作答对。两个模型各 37,200 条回答中，分别有 8,624 条与 11,415 条在全文中已含标准答案，却被末行精确匹配判错。我们因此以末段包含为主指标，其余三套用于敏感性分析。
 
-三是\textbf{严格区分空值（\texttt{null}）与零分（\texttt{0}）}。如图~\ref{fig:missing-audit} 的全量缺失率审计所示，诸如推理与代码生成历史归档未记录请求时间戳（完备率 0\%）、文档问答闭卷控制组无证据位置（400 条记录空置，完备率 99.5\%）、代码修复初稿无父节点（1,640 条空置，完备率 70.6\%）以及代码生成沙箱环境排除（465 条记录的 \texttt{metric\_value} 置为 \texttt{null}，完备率 99.5\%），全部具有明确的实验结构成因（完整 105 项审计明细见附录~\ref{app:db}）。清洗脚本对空值统一输出空单元格并在校验器中禁止零值填充，防止样本分母失真。
-
-\subsection{输出形态规则分类与代码执行错误编码}
-
-为了支撑行为模式分布分析，脚本 \texttt{classify\_and\_audit.py} 对模型回复文本与执行结果做了两级确定性分类。在文本组织层面，利用正则表达式识别显式步骤标记（如 \texttt{Step 1}、\texttt{第一步}）、项目符号列表、无标记多行段落与单行短答四类可见输出形态（\texttt{output\_style}），并与请求状态、长度截断标志组合成四类互斥结果状态（请求失败、长度截断、答案未解析、正常判分）。
-
-在代码任务层面，评测器根据语法树解析与沙箱运行回执，将失败响应细分为断言失败（\texttt{AssertionError}，代表代码可运行但逻辑不符）、代码提取失败（\texttt{extraction\_error}，代表回复中未能解析出有效函数）、类型错误（\texttt{TypeError}）、名称与导入错误（\texttt{NameError} / \texttt{ImportError}）、语法缩进错误、超时与内存受限等 14 个细类，为后续诊断“提示词究竟改坏了算法逻辑还是破坏了输出格式”提供了直接依据。
-
-\subsection{两次关键清洗踩坑与评分器修正纪实}
-
-在检查第一轮初步统计表时，我们没有急于画图，而是抽样核对了数百条原始报错日志，结果抓出了两处足以改变实验结论的系统性测量偏差，并逐一完成了工程修正：
-
-\Needspace{15\baselineskip}
-\begin{wrapfigure}{l}{0.45\linewidth}
-\vspace{-6pt}
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=\linewidth]{\detokenize{figures/diagrams/d10-ast-v2-pipeline.pdf}}
-\caption{代码生成 \texttt{target-function-ast-v2} 规范化抽取与沙箱预检流程}
-\label{fig:ast-v2}
-\vspace{-8pt}
-\end{wrapfigure}
-
-\paragraph{修正一：重写 AST-v2 消除类方法缩进误报}在 \texttt{CodePromptEval} 第一轮自动测试跑完后，我们惊讶地看到大量肉眼完全正确的 Python 代码被判成了 \texttt{IndentationError} 或安全违规。顺着日志追查源代码才发现两个隐藏陷阱：其一，基准中不少目标函数其实是类里面的实例方法，官方参考代码本身带有 4 格类内缩进，初版评测脚本直接把切片喂给 \texttt{ast.parse} 自然当场报缩进错；其二，模型习惯在函数上方写 \texttt{import re}、\texttt{from typing import Optional} 或辅助小函数，若原样按 4 格缩进塞回类体内部，导入语句就会变成类属性定义，而旧版沙箱白名单又错误拦截了部分标准库导入。
-
-针对这一问题，我们在 \texttt{evaluate\_responses.py} 中彻底重写了 \texttt{target-function-ast-v2} 规范化器（流程见图~\ref{fig:ast-v2}，核心代码见附录~\ref{app:code}）：先调用 \texttt{textwrap.dedent} 剥离外层缩进并解析语法树，精准定位同名目标函数；再把模型写在顶层的 \texttt{Import}、常量赋值与辅助函数节点安全内迁至目标函数文档字符串之后；同时从官方参考函数自动继承参数类型注解、返回值注解与装饰器，防止测试模板因缺少 \texttt{List} 等类型导入报假错。接着，我们让官方参考实现在完全相同的无网络、仅允许临时目录写入的沙箱策略下做前置预检，发现编号为 \texttt{T149} 的题目连官方标准答案都会因沙箱外路径访问而失败。我们将这 $3\times 31\times 5 = 465$ 条记录如实标记为 \texttt{environment\_excluded=true} 移出正确率分母，使其余 193 道共同可评题（89,745 条记录）的通过率回归真实水平。
-
-\begin{figure}[!htbp]
-\centering
-\subfigure[四套问答判分规则下的命中率分歧]{\includegraphics[width=0.485\linewidth]{\detokenize{figures/charts/base-05_document_qa_metric_sensitivity.pdf}}}\hfill
-\subfigure[不同提示格式引发的截断与漏判分布]{\includegraphics[width=0.485\linewidth]{\detokenize{figures/charts/base-06_document_qa_format_truncation.pdf}}}
-\caption{多文档问答任务中判分规则敏感性诊断与格式截断交叉分析}
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-docqa-metric.pdf}}
+\caption{多文档问答的评分规则敏感性（数据：多文档问答实验，每模型每策略 1,200 条；误差线为以题为单位的 95\% 区间）}
 \label{fig:docqa-metric-sens}
 \end{figure}
 
-\paragraph{修正二：多文档问答四标尺并存揭示“答对但判错”}在清洗 74,800 条文档问答记录时，我们也遇到了类似的测量难题：原论文常用的首行匹配（\texttt{paper\_firstline}）要求模型把答案放在第一行，但当叠加了 \texttt{DefaultCoT}（先分步思考）提示词后，模型自然会把推理过程写在前面、把最终答案放在末尾；反之，若采用末尾行严格精确匹配（\texttt{strict\_final\_em}），模型只要多写一个句号或冠词就会被判零分。统计诊断表显示，在 \texttt{Qwen2.5-7B} 与 \texttt{Qwen3-8B} 各自的 37,200 条全策略回答中，全文实际已包含标准答案但被严格末行精确匹配判负的记录分别高达 \textbf{8,624 条}与 \textbf{11,415 条}！如图~\ref{fig:docqa-metric-sens} 所示，我们在清洗表中完整保留了全部四套判分列，选定对分步推理与简答均更公平的末段标准化包含率（\texttt{final\_contains}）作为主分析标尺，并在探索工作台中专门设计了“评分分歧桑基流图”供直观比对。
+换一套评分规则，结论的方向就可能反过来。比较 \texttt{DefaultCoT} 与 \texttt{NoCoT} 时，按首行匹配，分步推理使 Qwen2.5-7B 的命中率下降 8.2 个百分点，按全文包含则上升 8.2 个百分点（图~\ref{fig:docqa-metric-sens}a）。格式类提示还会同时影响命中与截断，Qwen3-8B 在 \texttt{NoProperGrammar} 下首行命中率为 74.1\%，末段包含率只有 40.6\%，截断率达 35.3\%（图~\ref{fig:docqa-metric-sens}b）。其余三套评分的结果见附录~\ref{app:stats}。
 
-\subsection{高风险样本分层抽样复核与多轮血缘图消歧}
+\paragraph{推理题：分层抽样复核}答案带有单位、使用等价分数形式或没有写出 “Answer:” 时，正则提取可能出错。我们以种子 91 按风险分层抽取 170 条样本做人工复核（表~\ref{tab:review-strata}），风险较高的层抽样比例更大，此前逐条核实过的 139 条争议记录也写入了复核表。清洗表用 \texttt{grading\_status} 区分“已判分”（70,395 条）与“按复核结论判分”（139 条），原始分数不做修改。
 
-除了自动化清洗与 AST-v2 评分修正外，我们还针对自动规则最容易出偏差的灰色地带补充了两项人工与结构审计工作：
-
-\paragraph{170 条高风险边界样本分层复核抽样}在数学推理与多选问答的 74,400 条记录中，当模型回答带有复杂单位（如 \texttt{2516\_8}、\texttt{\$203}）、分数等价形式或没有按标准格式在末行写出 \texttt{Answer:} 时，纯正则提取可能发生漏判。为此，脚本 \texttt{classify\_and\_audit.py} 按“长度截断、首末行提取不一致、无显式标记多行输出”等风险层分层抽取了 \textbf{170 条代表性样本}导出至 \texttt{reports/baseline/scoring-review-sample.csv}，同时将此前已人工逐条核实的 139 条争议答案判分结论固化进复核覆盖表（在清洗表的 \texttt{grading\_status} 列明确区分“已判分”与“已按保存的逐条复核结论判分”），绝不暗中手工涂改原始分数。
-
-\paragraph{多轮代码修复的物理节点与逻辑视图严格分离}在整理多轮修复数据时，一个极易把样本数算糊涂的陷阱是“共享初稿复用”。由于每一道题的同一份第 0 轮初稿同时作为 6 种反馈策略的共同起点，如果按“6 个策略 $\times$ 5 个版本（R0–R4）”直接展开成平面宽表（\texttt{features.csv}），每份初稿就会在表里重复出现 6 次。我们在清洗规范中明确将此类展开表界定为\emph{仅供画逐轮轨迹折线使用的逻辑视图}；而在计算总物理响应条数（24,600 条）与生成统一格式压缩表（\texttt{unified-records.csv.gz}）时，严格按 \texttt{physical\_record\_id} 去重，确保第 0 轮共享初稿只计入一次，并通过 \texttt{shared\_seed\_id} 与 \texttt{parent\_id} 无损还原整棵分叉修改树。
-
-
-\paragraph{311 条跨条件极端反差样本自动归档}为了支撑前端点击异常点时能够秒级调出具有代表性的同题反差证据，我们编写了 \texttt{scripts/system/export\_special\_records.py}，在离线阶段扫描配对清洗表，自动筛出“默认分步因超长截断得 0 分而温和简洁分步拿满分”“宽松 100 字母上限顺利答对而极限 10 字母上限反弹截断”“首行匹配判错但末段包含判对”等 \textbf{311 条典型跨条件交叉异常记录}，经脱敏核验后压缩存入 \texttt{app/data/special-records.json.gz}（145\,KB），使每一个统计反常点背后都有真实可查的单题记录支撑。
+\begin{table}[H]
+\centering
+\caption{推理与问答评分的分层复核样本（共 170 条，其中推理 140 条、问答 30 条）}\label{tab:review-strata}
+\ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont
+\begin{tabularx}{0.86\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedleft\arraybackslash}p{1.3cm}@{\hspace{14pt}}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{风险层} & \textbf{条数} & \textbf{这一层包含的回答} \\
+\midrule
+普通回答 & 56 & 没有触发任何风险标记 \\
+长度截断 & 52 & 停止原因为 \texttt{length} \\
+答案无法解析 & 42 & 自动规则提取不到最终答案 \\
+两套评分不一致 & 12 & 源评分与审计评分的结论不同 \\
+源评分标记为待复核 & 8 & 评分脚本自身标记为可疑 \\
+\bottomrule
+\end{tabularx}
+\end{table}

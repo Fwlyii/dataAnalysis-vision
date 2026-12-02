@@ -1,0 +1,155 @@
+\section{指标与统计方法}\label{sec:methods}
+
+全部指标在题目层面定义与聚合。本节先给出指标一览与配对分解，再说明区间估计，最后是代码任务、输出预算与证据位置各自的指标。
+
+\subsection{指标一览与配对分解}
+
+表~\ref{tab:metrics} 汇总了第五章用到的指标及其分母。
+
+\begin{table}[!htb]
+\centering
+\caption{指标一览}\label{tab:metrics}
+\ReportTableStyle\fontsize{9.5bp}{12.8bp}\selectfont\setlength{\tabcolsep}{7pt}\renewcommand{\arraystretch}{1.32}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.5cm}|>{\centering\arraybackslash}p{1.1cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}p{2.9cm}|>{\raggedright\arraybackslash}p{2.05cm}@{}}
+\textbf{指标} & \textbf{符号} & \textbf{含义} & \textbf{分母} & \textbf{用于} \\[3pt]
+准确率 / 命中率 / 通过率 & $\hat A$ & 主指标判为正确的比例 & 可评回答数 & 全部 \\
+平均输出 & $\hat{\bar T}$ & 每条回答的输出 Token 数 & 回答数 & 发现一至三 \\
+截断率 & $\hat{\bar\tau}$ & 因达到输出上限而停止的比例 & 回答数 & 发现一、二 \\
+质量效应 & $\hat\Delta$ & 两个条件的准确率之差（百分点） & 共同可评题集 & 全部 \\
+节省率 & $\hat\rho$ & 相对参照条件少用的输出比例 & 参照条件的平均输出 & 发现一、二 \\
+截断占比 & $\eta$ & 被挽回的题目中原回答被截断的比例 & 被挽回的题数 & 发现一、二 \\
+反弹倍数 & $\kappa$ & 上限收紧后与收紧前的平均输出之比 & 收紧前的平均输出 & 发现三 \\
+超限比例 & $O(L)$ & 输出超过提示所要求上限的比例 & 回答数 & 发现三 \\
+两代差距 & $\delta(k)$ & 证据在第 $k$ 位时两个模型的命中率之差 & 200 道题 & 发现四 \\
+Pass@$K$ & — & 采样 $K$ 次至少通过一次的概率 & 可评的（题目，提示）单元 & 发现五 \\
+修复率 / 回退率 & $R^{+},R^{-}$ & 错误初稿被修好 / 正确初稿被改坏的比例 & 错误初稿数 / 正确初稿数 & 发现五 \\
+累计开销 & $C_f$ & 一条轨迹五个版本的输入与输出 Token 之和 & 轨迹数 & 发现五 \\
+公开—保留差距 & $\Gamma_r$ & 公开测试与保留测试通过率之差 & 轨迹数 & 发现五 \\
+\end{tabularx}
+\end{table}
+
+\paragraph{比率估计}对模型 $m$ 与条件 $c$，设可评题集为 $\mathcal Q_c$（已去除有效性排除），题目 $q$ 的可评回答数为 $n_q$，其中判为正确的有 $z_q=\sum_j Z_{m,q,c,j}$ 条。准确率采用比率估计，先在题内求和、再在题间合并：
+\begin{equation}\label{eq:acc}
+\hat A_m(c)=\frac{\sum_{q\in\mathcal Q_c} z_{q}}{\sum_{q\in\mathcal Q_c} n_{q}} .
+\end{equation}
+每题只有一次回答时（推理、问答、位置实验），式~\eqref{eq:acc} 就是简单平均，代码生成每题采样 5 次，比率估计使每次采样的权重相同。平均输出 $\hat{\bar T}$ 与截断率 $\hat{\bar\tau}$ 同样计算，节省率 $\hat\rho$ 由定义~\ref{def:effect} 代入样本值得到。
+
+\paragraph{挽回与丢失}条件 $c$ 与参照 $c_0$ 的比较只在共同可评题集 $\mathcal Q$ 上进行。两个条件下的对错把题目分成四类，即都对、都错、只在 $c$ 下答对、只在 $c_0$ 下答对，后两类分别称为被“挽回”与被“丢失”的题目：
+\begin{equation}\label{eq:rescue}
+\mathcal Q^{+}=\left\{q:\ Z_{q,c_0}=0,\ Z_{q,c}=1\right\},\qquad
+\mathcal Q^{-}=\left\{q:\ Z_{q,c_0}=1,\ Z_{q,c}=0\right\}.
+\end{equation}
+都对与都错的题目在求差时相互抵消，所以配对差值可以精确地写成两类题数之差。被挽回的题目中原本被截断的比例记为 $\eta$，用来看提升从哪里来：
+\begin{equation}\label{eq:delta-decomp}
+\hat\Delta(c,c_0)=\frac{|\mathcal Q^{+}|-|\mathcal Q^{-}|}{|\mathcal Q|},\qquad
+\eta=\frac{\left|\left\{q\in\mathcal Q^{+}:\ \tau_{q,c_0}=1\right\}\right|}{|\mathcal Q^{+}|}.
+\end{equation}
+$\eta$ 接近 1 时，提升主要来自截断的减少。
+
+\subsection{以题为单位的区间估计}
+
+\paragraph{题内相关}推理题库中每道题对应 4 个模型 $\times$ 31 种提示共 124 条回答。按“124 个条件中答对的个数”统计（图~\ref{fig:icc}a），题目大致分为几乎全对与大多答错两群，介于中间的较少，可见同一道题的回答之间是相关的。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{\detokenize{figures/charts/f-icc.pdf}}
+\caption{题目层面的相关性：每道题答对的条件数分布（a）与设计效应（b）（数据：推理与选择实验，每个题库 200 题 $\times$ 124 个条件）}
+\label{fig:icc}
+\end{figure}
+
+相关的程度用题内相关系数 $\mathrm{ICC}$ 度量。若每题平均有 $\bar n$ 条回答，把回答当作独立样本得到的方差需要乘上\emph{设计效应}才是真实的方差：
+\begin{equation}\label{eq:deff}
+\operatorname{Var}_{\text{按题}}\!\left(\hat A\right)\approx\operatorname{Var}_{\text{独立}}\!\left(\hat A\right)\cdot\mathrm{deff},\qquad
+\mathrm{deff}=1+(\bar n-1)\,\mathrm{ICC}.
+\end{equation}
+三个题库实测的 $\mathrm{ICC}$ 为 0.15、0.34 与 0.30（图~\ref{fig:icc}b）。把四个模型的回答合并时（$\bar n=124$），设计效应为 19.8、43.1 与 38.3，只看单个模型、合并 31 种提示时（$\bar n=31$），设计效应平均仍有 10.3、15.0 与 16.0。按回答数计算的标准误，宽度只有按题计算时的三分之一到六分之一（$\sqrt{10.3}\approx3.2$，$\sqrt{43.1}\approx6.6$）。
+
+\paragraph{配对 Bootstrap}报告中的区间都以题目为重采样单位~\cite{efron1993,field2007}，并保留配对结构（算法~\ref{alg:bootstrap}）。第 $b$ 次重采样有放回地抽取 $Q$ 个题号 $I_b=(q_1,\dots,q_Q)$，同时取出这些题在两个条件下的计数，于是同一道题的两次回答总是一起被抽中：
+\begin{equation}\label{eq:boot}
+\hat\Delta^{*}_b=\frac{\sum_{q\in I_b} z_{q,c}}{\sum_{q\in I_b} n_{q,c}}-\frac{\sum_{q\in I_b} z_{q,c_0}}{\sum_{q\in I_b} n_{q,c_0}},\qquad
+\operatorname{CI}_{95\%}=\left[\hat\Delta^{*}_{(0.025)},\ \hat\Delta^{*}_{(0.975)}\right],
+\end{equation}
+其中 $b=1,\dots,N_{\mathrm B}$，$N_{\mathrm B}=5{,}000$，下标 $(0.025)$ 与 $(0.975)$ 表示 $N_{\mathrm B}$ 个重采样值的相应分位数。代码修复中每个模型虽有 492 条初稿轨迹，重采样单位仍是 164 道题，同一道题的 3 份初稿一起进出。
+
+\begin{algorithm}[!htb]
+\caption{以题为单位的配对 Bootstrap}\label{alg:bootstrap}
+\begin{algolines}
+  \item \algkw{输入：}题集 $\mathcal Q$（$Q$ 道题）；每道题在条件 $c$、$c_0$ 下的计数 $(z_{q,c},n_{q,c})$ 与 $(z_{q,c_0},n_{q,c_0})$；重采样次数 $N_{\mathrm B}$；随机种子
+  \item \algkw{输出：}差值 $\hat\Delta$ 及其 95\% 区间
+  \item 按式~\eqref{eq:acc} 计算 $\hat\Delta\leftarrow\hat A(c)-\hat A(c_0)$ \algcmt{点估计}
+  \item \algkw{for} $b=1$ \algkw{to} $N_{\mathrm B}$ \algkw{do}
+  \item \algind 从 $\mathcal Q$ 中有放回地抽取 $Q$ 个题号，得到 $I_b$ \algcmt{重采样单位是题目}
+  \item \algind 对 $I_b$ 中的题目，分别累加两个条件下的 $z$ 与 $n$ \algcmt{同一题的两个条件一起进出}
+  \item \algind 按式~\eqref{eq:boot} 计算 $\hat\Delta^{*}_b$
+  \item \algkw{end for}
+  \item 将 $\hat\Delta^{*}_1,\dots,\hat\Delta^{*}_{N_{\mathrm B}}$ 排序，取 2.5\% 与 97.5\% 分位点 \algcmt{百分位区间}
+  \item \algkw{return} $\hat\Delta$ 与区间，区间不含 0 时，称差异在 95\% 水平上可以与 0 区分
+\end{algolines}
+\end{algorithm}
+
+所有重采样与抽样都使用固定种子（附录表~\ref{tab:vizspec-seeds}），重新运行会得到相同的区间。区间为逐点区间，没有做多重比较校正。正文的判定以 \ref{sec:formal} 节列出的方式为主，其余比较作为描述性补充，热力图、箱线图等概览图形不画区间，图注中注明“描述性”。
+
+\subsection{代码生成与代码修复的指标}
+
+\paragraph{Pass@$K$}若某个（模型，题目，提示）单元的 $n$ 次采样中有 $z$ 次通过全部测试，“任取 $K$ 次、至少一次通过”的概率采用无偏估计~\cite{chen2021codex}：
+\begin{equation}\label{eq:passk}
+\widehat{\text{Pass@}K}=1-\binom{n-z}{K}\Big/\binom{n}{K},\qquad K\in\{1,\dots,5\},
+\end{equation}
+即 1 减去“$K$ 次全部抽到失败样本”的概率。第 $K$ 次采样的边际增益记为 $g_K=\text{Pass@}K-\text{Pass@}(K-1)$。
+
+\paragraph{同提示重复与换提示}为比较“同一提示采样 5 次”与“5 种不同提示各采样 1 次”，记 $\hat\pi_{q,p}=z_{q,p}/n$ 为题目 $q$ 在提示 $p$ 下单次通过的比例，两种分配下“至少解出一次”的覆盖率为
+\begin{equation}\label{eq:coverage}
+\mathrm{Cov}_{\text{同}}=\frac{1}{|\mathcal Q||\mathcal P|}\sum_{q,p}\mathbb{I}\left[z_{q,p}\ge 1\right],\qquad
+\mathrm{Cov}_{\text{异}}=\frac{1}{|\mathcal Q|}\sum_{q}\mathbb{E}_{\mathcal P'\subset\mathcal P,\,|\mathcal P'|=5}\left[1-\prod_{p\in\mathcal P'}\left(1-\hat\pi_{q,p}\right)\right].
+\end{equation}
+两种分配的调用次数与期望输出 Token 相同，差值 $\mathrm{Cov}_{\text{异}}-\mathrm{Cov}_{\text{同}}$ 就是提示多样性带来的覆盖增益，其中 $\mathrm{Cov}_{\text{异}}$ 是由单次通过比例推算的期望值。
+
+\paragraph{修复过程的分解}记第 $i$ 条轨迹第 $r$ 轮的强保留测试结果为 $Z_{i,r}$，每个模型有 $n=492$ 条轨迹，第 $r$ 轮的通过数为 $S_r=\sum_i Z_{i,r}$。终稿相对初稿的变化分解为“修好”与“改坏”两部分：
+\begin{equation}\label{eq:repair-decomp}
+F=\sum_i\mathbb{I}\left[Z_{i,0}=0,\ Z_{i,4}=1\right],\qquad
+B=\sum_i\mathbb{I}\left[Z_{i,0}=1,\ Z_{i,4}=0\right],\qquad
+S_4=S_0+F-B .
+\end{equation}
+修复率与回退率的分母不同，图中分开绘制：
+\begin{equation}\label{eq:repair-rates}
+R^{+}=\frac{F}{n-S_0},\qquad R^{-}=\frac{B}{S_0}.
+\end{equation}
+
+另外三个量描述轮次与开销。逐轮增量 $h_r=S_r-S_{r-1}$ 描述收益随轮次的变化。累计开销是一条轨迹五个版本的 Token 之和，输入与输出都计入，因为多轮修复中上一轮的代码与反馈是下一轮的输入：
+\begin{equation}\label{eq:cost}
+C_f=\frac{1}{n}\sum_{i=1}^{n}\sum_{r=0}^{4}\left(T^{\text{in}}_{i,r}+T_{i,r}\right),
+\end{equation}
+其中 $T^{\text{in}}_{i,r}$ 为这次调用的输入 Token 数。公开测试与保留测试的通过率之差为
+\begin{equation}\label{eq:gap}
+\Gamma_r=\frac{1}{n}\sum_i\left(E^{\text{pub}}_{i,r}-Z_{i,r}\right),
+\end{equation}
+$\Gamma_r>0$ 表示有代码通过了公开测试却没有通过保留测试。首轮的状态转移用条件比例 $\hat P(b\mid a)=n_{ab}/\sum_{b'}n_{ab'}$ 描述，$n_{ab}$ 为从状态 $a$ 转到状态 $b$ 的程序数。
+
+若有评测未完成，未知结果不记为 0，而在计划分母下给出逻辑上下界~\cite{manski1990}：
+\begin{equation}\label{eq:bounds}
+\left[\frac{S^{\text{已知}}}{n_{\text{计划}}},\ \frac{S^{\text{已知}}+n_{\text{未知}}}{n_{\text{计划}}}\right].
+\end{equation}
+正式实验中 $n_{\text{未知}}=0$，上下界重合为点估计。
+
+\subsection{输出预算与证据位置的度量}
+
+\paragraph{输出预算回归}对每个（模型，题库）用不加权最小二乘拟合准确率与平均输出长度的关系，每个点是一种提示 $p$：
+\begin{equation}\label{eq:logfit}
+\hat A_p=\beta_0+\beta_1\ln\hat{\bar T}_p+\varepsilon_p,\qquad
+R^2=1-\frac{\sum_p\left(\hat A_p-\tilde A_p\right)^2}{\sum_p\big(\hat A_p-\operatorname{mean}_p\hat A_p\big)^2},
+\end{equation}
+其中 $\tilde A_p$ 为拟合值。输出长度跨越两个数量级，所以取对数。由拟合式可得
+\begin{equation}\label{eq:marginal}
+\frac{\partial A}{\partial\bar T}=\frac{\beta_1}{\bar T},\qquad A(2\bar T)-A(\bar T)=\beta_1\ln 2 ,
+\end{equation}
+即每多一个 Token 的收益与当前长度成反比，输出每翻一倍带来固定的增量 $\beta_1\ln2$。$R^2$ 是样本内的描述性指标，不用于外推。
+
+\paragraph{位置效应与交互}记 $A_m(k)$ 为证据位于第 $k$ 位时的命中率，两代模型的差距为
+\begin{equation}\label{eq:delta-k}
+\delta(k)=A_{\text{Qwen3}}(k)-A_{\text{Qwen2.5}}(k).
+\end{equation}
+按定义~\ref{def:interaction}，任意两个位置之间的交互效应就是 $\delta(k)-\delta(k')$。如果改进只是整体上移，$\delta(k)$ 应与 $k$ 无关。单个位置的 $\delta(k)$ 只基于 200 道题，区间较宽，所以取前段三个位置与后段三个位置的平均差距之差作为检验量：
+\begin{equation}\label{eq:band}
+\Delta_{\text{前}-\text{后}}=\frac{1}{3}\sum_{k\in\{1,3,5\}}\delta(k)-\frac{1}{3}\sum_{k\in\{15,18,20\}}\delta(k).
+\end{equation}
+它的区间同样由配对 Bootstrap 给出，区间不含 0 表示模型与位置之间存在交互。曲线的形状另用两个量描述，即首位优势 $\alpha_m=A_m(1)-\bar A_m^{\text{中}}$ 与尾位回升 $\omega_m=A_m(20)-\bar A_m^{\text{中}}$，其中 $\bar A_m^{\text{中}}$ 为第 3 至 18 位的平均命中率。U 形表现为 $\alpha_m>0$ 且 $\omega_m>0$。

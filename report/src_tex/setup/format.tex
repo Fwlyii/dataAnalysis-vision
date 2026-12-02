@@ -3,13 +3,21 @@
 \makeatletter
 \RequirePackage{xeCJK}
 \IfFontExistsTF{Times New Roman}{%
-  \setmainfont[BoldFont={Times New Roman Bold}]{Times New Roman}
-  \setsansfont[BoldFont={Times New Roman Bold}]{Times New Roman}
-  \setmonofont[BoldFont={Liberation Mono Bold}]{Liberation Mono}
+  \setmainfont[Renderer=HarfBuzz,BoldFont={Times New Roman Bold},ItalicFont={Times New Roman Italic}]{Times New Roman}
+  \setsansfont[Renderer=HarfBuzz,BoldFont={Times New Roman Bold}]{Times New Roman}
+  \IfFontExistsTF{Liberation Mono}{%
+    \setmonofont[BoldFont={Liberation Mono Bold}]{Liberation Mono}
+  }{%
+    \setmonofont{lmmono10-regular.otf}[Scale=0.92]
+  }
 }{%
   \setmainfont{texgyretermes-regular.otf}[BoldFont=texgyretermes-bold.otf,ItalicFont=texgyretermes-italic.otf]
   \setsansfont{texgyretermes-regular.otf}[BoldFont=texgyretermes-bold.otf]
-  \setmonofont{Liberation Mono}
+  \IfFontExistsTF{Liberation Mono}{%
+    \setmonofont{Liberation Mono}
+  }{%
+    \setmonofont{lmmono10-regular.otf}[Scale=0.92]
+  }
 }
 \setCJKmainfont[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf}
 \setCJKsansfont[BoldFont=FandolHei-Bold.otf]{FandolHei-Regular.otf}
@@ -17,6 +25,7 @@
 \setCJKfamilyfont{song}[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf}
 \setCJKfamilyfont{fs}[AutoFakeBold=2]{FandolFang-Regular.otf}
 \setCJKfamilyfont{kai}[AutoFakeBold=2]{FandolKai-Regular.otf}
+\setCJKfamilyfont{epigraph}[FakeSlant=0.18]{FandolKai-Regular.otf}
 \setCJKfamilyfont{hei}[BoldFont=FandolHei-Bold.otf]{FandolHei-Regular.otf}
 \setCJKfamilyfont{coverbody}[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf}
 \setCJKfamilyfont{coversong}[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf}
@@ -28,9 +37,21 @@
 \newcommand{\hei}{\CJKfamily{hei}\sffamily\bfseries}
 \newcommand{\coverbody}{\CJKfamily{coverbody}}
 
-\DeclareSymbolFont{operators}{TU}{\rmdefault}{m}{n}
-\SetSymbolFont{operators}{bold}{TU}{\rmdefault}{b}{n}
-\DeclareMathAlphabet{\mathrm}{TU}{\rmdefault}{m}{n}
+% 章节题记（仿学术论文卷首名言，斜体楷书 + 右对齐出处）
+\newcommand{\ChapterEpigraph}[2]{%
+  \vspace{-5pt}%
+  \begin{list}{}{\setlength{\leftmargin}{1.8em}\setlength{\rightmargin}{1.6em}\setlength{\topsep}{0pt}\setlength{\partopsep}{0pt}\setlength{\parsep}{0pt}}%
+    \item\relax
+    {\CJKfamily{epigraph}\fontsize{11.2bp}{15.4bp}\selectfont\color{black!82}“#1”}\par\vspace{1.5pt}%
+    \hfill{\song\fontsize{10.2bp}{13.6bp}\selectfont\color{black!68}——\,#2}%
+  \end{list}%
+  \vspace{4pt}%
+}
+
+% Keep newtxmath Times math operators on macOS XeTeX (avoids TU native TTF map_char_to_glyph bug)
+% \DeclareSymbolFont{operators}{TU}{\rmdefault}{m}{n}
+% \SetSymbolFont{operators}{bold}{TU}{\rmdefault}{b}{n}
+% \DeclareMathAlphabet{\mathrm}{TU}{\rmdefault}{m}{n}
 \makeatother
 
 \newcommand{\yihao}{\fontsize{26pt}{26pt}\selectfont}
@@ -70,11 +91,14 @@
 \ExplSyntaxOff
 
 \renewcommand{\contentsname}{目\qquad 录}
-\setcounter{tocdepth}{1}
+\setcounter{tocdepth}{2}
 \titlecontents{chapter}[0pt]{\vspace{2pt}\song\bfseries\fontsize{12bp}{16.5bp}\selectfont}
              {\FormatTocChap{\thecontentslabel}}{}
              {\titlerule*[6pt]{.}\contentspage}
 \titlecontents{section}[2.2em]{\song\fontsize{10.8bp}{14.8bp}\selectfont}
+             {\thecontentslabel\hspace{0.6em}}{}
+             {\titlerule*[6pt]{.}\contentspage}
+\titlecontents{subsection}[4.6em]{\song\fontsize{10.2bp}{13.6bp}\selectfont\color{black!80}}
              {\thecontentslabel\hspace{0.6em}}{}
              {\titlerule*[6pt]{.}\contentspage}
 
@@ -83,6 +107,8 @@
 \clubpenalty=10000
 \widowpenalty=10000
 \displaywidowpenalty=10000
+% 各章连续排版且页面不强制撑满（\raggedbottom）时，去掉标题前鼓励分页的负惩罚，让分页只取决于版面是否放得下
+\makeatletter\@secpenalty=0\makeatother
 
 \renewcommand{\chaptername}{\CJKnumber{\thechapter}、}
 \titleformat{\chapter}{\centering\fontsize{18bp}{21.6bp}\selectfont\bfseries}{\chaptername}{0pt}{}
@@ -106,6 +132,8 @@
 \renewcommand{\thefigure}{\arabic{chapter}-\arabic{figure}}
 \renewcommand{\thetable}{\arabic{chapter}-\arabic{table}}
 \renewcommand{\theequation}{\arabic{chapter}-\arabic{equation}}
+\renewcommand{\thealgorithm}{\arabic{chapter}-\arabic{algorithm}}
+\makeatletter\@addtoreset{algorithm}{chapter}\makeatother
 
 \makeatletter
 \def\ctitle#1{\def\@ctitle{#1}}\def\@ctitle{}
@@ -164,31 +192,43 @@
 }
 \makeatother
 
-% Compact booktabs tables, following ACM/MICRO typographic conventions.
+% 正文表格：参考 CVPR 论文表格的排法，顶线与底线加粗、表头与表体之间细线分隔，行距适当放宽
 \newcommand{\ReportTableStyle}{%
+  \renewcommand{\baselinestretch}{1}\fontsize{10.5bp}{13.6bp}\selectfont
+  \renewcommand{\arraystretch}{1.38}%
+  \setlength{\tabcolsep}{6pt}%
+  \setlength{\extrarowheight}{0pt}}
+% 课程要求对照：外加细线方框，组与组之间用横线分隔，行距紧凑
+\newcommand{\ReqGroup}[1]{\par\vspace{0.12em}\noindent{\bfseries #1}\par\vspace{0.05em}}
+\newcommand{\ReqRule}{\par\vspace{0.24em}\noindent\rule{\linewidth}{0.4pt}\par\vspace{0.08em}}
+\newcommand{\ReqItem}[3]{\par\noindent\hspace*{1.1em}\makebox[8.2em][l]{#1}#2\ \dotfill\ \mbox{#3}\par}
+% 细线方框，可跨页
+\newenvironment{ReqList}{\par\setlength{\FrameSep}{5.5pt}\setlength{\FrameRule}{0.5pt}\begin{framed}\fontsize{10.0bp}{12.2bp}\selectfont\setlength{\parindent}{0pt}\setlength{\parskip}{0pt}}{\end{framed}}
+% 附录中的长表沿用紧凑排法
+\newcommand{\ReportTableStyleCompact}{%
   \renewcommand{\baselinestretch}{1}\fontsize{10.5bp}{12.6bp}\selectfont
   \renewcommand{\arraystretch}{1.08}%
   \setlength{\tabcolsep}{4.5pt}%
   \setlength{\extrarowheight}{0pt}}
 \newcommand{\ReportTableHeader}[1]{{\sffamily\bfseries #1}}
-\setlength{\heavyrulewidth}{0.65pt}
-\setlength{\lightrulewidth}{0.35pt}
-\setlength{\cmidrulewidth}{0.3pt}
-\setlength{\aboverulesep}{0.45ex}
-\setlength{\belowrulesep}{0.65ex}
-\setlength{\defaultaddspace}{0.45ex}
+\setlength{\heavyrulewidth}{1.0pt}
+\setlength{\lightrulewidth}{0.5pt}
+\setlength{\cmidrulewidth}{0.4pt}
+\setlength{\aboverulesep}{0.6ex}
+\setlength{\belowrulesep}{0.75ex}
+\setlength{\defaultaddspace}{0.6ex}
 \setlength{\LTpre}{5pt}
 \setlength{\LTpost}{6pt}
-\setlength{\textfloatsep}{11pt plus 2pt minus 2pt}
-\setlength{\floatsep}{9pt plus 2pt minus 2pt}
-\setlength{\intextsep}{10pt plus 2pt minus 2pt}
-\renewcommand{\topfraction}{0.92}
-\renewcommand{\bottomfraction}{0.85}
-\renewcommand{\textfraction}{0.12}
-\renewcommand{\floatpagefraction}{0.72}
-\setcounter{topnumber}{4}
-\setcounter{bottomnumber}{3}
-\setcounter{totalnumber}{6}
+\setlength{\textfloatsep}{14pt plus 3pt minus 2pt}
+\setlength{\floatsep}{12pt plus 2pt minus 2pt}
+\setlength{\intextsep}{14pt plus 3pt minus 2pt}
+\renewcommand{\topfraction}{0.74}
+\renewcommand{\bottomfraction}{0.64}
+\renewcommand{\textfraction}{0.22}
+\renewcommand{\floatpagefraction}{0.90}
+\setcounter{topnumber}{2}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
 \makeatletter
 \setlength{\@fptop}{0pt}
 \setlength{\@fpsep}{10pt plus 1fil}

@@ -1,0 +1,13 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{CJKnumb}[2026/11/25 sandbox preview shim]
+\makeatletter
+\def\shim@cjkdigit#1{\ifcase#1 零\or 一\or 二\or 三\or 四\or 五\or 六\or 七\or 八\or 九\fi}
+\newcount\shim@cnta\newcount\shim@cntb
+\DeclareRobustCommand\CJKnumber[1]{\begingroup\shim@cnta=#1\relax
+  \ifnum\shim@cnta<10 \shim@cjkdigit{\shim@cnta}\else
+  \shim@cntb=\shim@cnta \divide\shim@cntb 10
+  \ifnum\shim@cntb>1 \shim@cjkdigit{\shim@cntb}\fi 十%
+  \multiply\shim@cntb 10 \advance\shim@cnta -\shim@cntb
+  \ifnum\shim@cnta>0 \shim@cjkdigit{\shim@cnta}\fi\fi\endgroup}
+\makeatother
+\endinput
