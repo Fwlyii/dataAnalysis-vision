@@ -154,32 +154,40 @@
     triangle: (x, y, r) => { const q = r * 1.25; return `M${r1(x)},${r1(y - q)}L${r1(x + q * 0.95)},${r1(y + q * 0.72)}L${r1(x - q * 0.95)},${r1(y + q * 0.72)}Z`; },
   };
 
-  /* 提示框：数值在前、名称在后，全部用 textContent 写入 */
+  /* 提示框：数值在前、名称在后，全部用 textContent 写入；移动只改 GPU transform */
   const Tip = {
-    el: null,
+    el: null, w: 0, h: 0, lastKey: '',
+    move(x, y) {
+      const el = this.el; if (!el || el.hidden) return;
+      const pad = 14;
+      let left = x + pad, top = y + pad;
+      if (left + this.w > innerWidth - 8) left = x - this.w - pad;
+      if (top + this.h > innerHeight - 8) top = y - this.h - pad;
+      el.style.transform = `translate3d(${Math.max(8, Math.round(left))}px, ${Math.max(8, Math.round(top))}px, 0)`;
+    },
     show(x, y, content) {
       const el = this.el; if (!el) return;
-      el.replaceChildren();
-      if (content.title) el.append(h('div', { class: 'tip-title', text: content.title }));
-      for (const r of content.rows || []) {
-        const key = r.color ? h('span', { class: r.dot ? 'swatch-dot' : 'swatch-line', style: r.dot ? `background:${r.color}` : `color:${r.color}` }) : null;
-        el.append(h('div', { class: 'tip-row' }, key, h('span', { text: r.label }), h('span', { class: 'tip-value', text: r.value })));
+      const key = (content.title || '') + '|' + (content.note || '') + '|' + (content.rows || []).map(r => r.label + ':' + r.value).join(',');
+      if (key !== this.lastKey || el.hidden) {
+        this.lastKey = key;
+        el.replaceChildren();
+        if (content.title) el.append(h('div', { class: 'tip-title', text: content.title }));
+        for (const r of content.rows || []) {
+          const k = r.color ? h('span', { class: r.dot ? 'swatch-dot' : 'swatch-line', style: r.dot ? `background:${r.color}` : `color:${r.color}` }) : null;
+          el.append(h('div', { class: 'tip-row' }, k, h('span', { text: r.label }), h('span', { class: 'tip-value', text: r.value })));
+        }
+        if (content.note) el.append(h('div', { class: 'tip-note', text: content.note }));
+        el.hidden = false;
+        this.w = el.offsetWidth; this.h = el.offsetHeight;
       }
-      if (content.note) el.append(h('div', { class: 'tip-note', text: content.note }));
-      el.hidden = false;
-      const w = el.offsetWidth, ht = el.offsetHeight, pad = 14;
-      let left = x + pad, top = y + pad;
-      if (left + w > innerWidth - 8) left = x - w - pad;
-      if (top + ht > innerHeight - 8) top = y - ht - pad;
-      el.style.left = Math.max(8, left) + 'px';
-      el.style.top = Math.max(8, top) + 'px';
+      this.move(x, y);
     },
     at(node, content) { const r = node.getBoundingClientRect(); this.show(r.left + r.width / 2, r.top + r.height / 2, content); },
-    hide() { if (this.el) this.el.hidden = true; },
+    hide() { if (this.el && !this.el.hidden) { this.el.hidden = true; this.lastKey = ''; } },
   };
   function bindTip(node, getContent, onActivate) {
     node.addEventListener('pointerenter', e => Tip.show(e.clientX, e.clientY, getContent()));
-    node.addEventListener('pointermove', e => Tip.show(e.clientX, e.clientY, getContent()));
+    node.addEventListener('pointermove', e => Tip.move(e.clientX, e.clientY));
     node.addEventListener('pointerleave', () => Tip.hide());
     node.addEventListener('focus', () => Tip.at(node, getContent()));
     node.addEventListener('blur', () => Tip.hide());
@@ -1526,17 +1534,20 @@
     const step = now => { const p = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - (1 - p) ** 3; el.textContent = fmt(Math.round(target * e)); if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
-  function animateIn(scope) {
+  function animateIn(scope, force = false) {
     if (!scope || reduceMotion) return;
-    scope.querySelectorAll('.chart > svg').forEach((svg, i) => {
-      if (!svg.getBoundingClientRect().width) return;
-      svg.classList.remove('wipe'); void svg.getBoundingClientRect();
-      svg.style.animationDelay = (240 + i * 110) + 'ms';
-      svg.classList.add('wipe');
-    });
-    scope.querySelectorAll('[data-count]').forEach(countUp);
+    const svgs = Array.from(scope.querySelectorAll('.chart > svg')).filter(svg => (force || !svg.dataset.animated) && svg.clientWidth > 0);
+    if (svgs.length) {
+      svgs.forEach((svg, i) => {
+        svg.dataset.animated = '1';
+        svg.classList.remove('wipe');
+        svg.style.animationDelay = (120 + i * 70) + 'ms';
+      });
+      requestAnimationFrame(() => svgs.forEach(svg => svg.classList.add('wipe')));
+    }
+    scope.querySelectorAll('[data-count]').forEach(el => { if (!el.dataset.counted) { el.dataset.counted = '1'; countUp(el); } });
   }
-  /* ================= 14b. 景深：视野刻度环、微尘、取景框 ================= */
+  /* ================= 14b. 景深：视野刻度环、静态星尘、取景框 ================= */
   const Depth = { dust: [], reticle: null, vf: null, target: null, active: null, wide: () => matchMedia('(min-width: 1181px) and (min-height: 701px)').matches };
   function seeded(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function initDepth() {
@@ -1554,13 +1565,11 @@
     s('path', { d: 'M-760,0H-230M230,0H760M0,-760V-230M0,230V760', stroke: '#fff', 'stroke-opacity': 0.1, 'stroke-width': 1.2 }, g);
     ret.style.overflow = 'visible';
     bd.append(h('div', { class: 'ret-wrap' }, ret)); Depth.reticle = ret;
-    /* 两层微尘：近的一层更大、视差更快 */
+    /* 单层轻量静态星尘（不随滚动触发重绘） */
     const rnd = seeded(11);
-    [[170, 0.7, 0.32], [60, 1.5, 0.45]].forEach(([n, rmax, omax], k) => {
-      const dv = s('svg', { class: 'dust d' + (k + 1), viewBox: '0 0 1600 1500', preserveAspectRatio: 'xMidYMid slice' });
-      for (let i = 0; i < n; i++) s('circle', { cx: r1(rnd() * 1600), cy: r1(rnd() * 1500), r: r1(0.35 + rnd() * rmax), fill: k ? '#cfd6ff' : '#ffffff', 'fill-opacity': r1(0.1 + rnd() * omax) }, dv);
-      bd.append(dv); Depth.dust.push(dv);
-    });
+    const dv = s('svg', { class: 'dust d1', viewBox: '0 0 1600 1000', preserveAspectRatio: 'xMidYMid slice' });
+    for (let i = 0; i < 95; i++) s('circle', { cx: r1(rnd() * 1600), cy: r1(rnd() * 1000), r: r1(0.45 + rnd() * 1.15), fill: i % 4 === 0 ? '#cfd6ff' : '#ffffff', 'fill-opacity': r1(0.12 + rnd() * 0.34) }, dv);
+    bd.append(dv); Depth.dust.push(dv);
     /* 取景框 */
     const vf = h('div', { class: 'viewfinder', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
     document.body.append(vf); Depth.vf = vf;
@@ -1571,7 +1580,7 @@
       if (!t || t === Depth.target || t.closest('[inert]') || !t.closest('.screen.is-in')) return;
       clearTimeout(timer); timer = setTimeout(() => focusOn(t), 120);
     });
-    addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (Depth.active) placeReticle(Depth.active); if (Depth.target) focusOn(Depth.target, 'quiet'); }, 150); });
+    addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (Depth.active) placeReticle(Depth.active); if (Depth.target) focusOn(Depth.target, 'quiet'); }, 160); }, { passive: true });
   }
   /* 不受入场位移影响的文档坐标 */
   function docRect(el) {
@@ -1584,11 +1593,11 @@
     if (!Depth.wide()) { vf.classList.remove('is-on'); return; }
     const g = docRect(el); if (!g.w) return;
     Depth.target = el;
-    const set = () => { vf.style.transform = `translate(${g.x}px, ${g.y}px)`; vf.style.width = g.w + 'px'; vf.style.height = g.h + 'px'; };
+    const set = () => { vf.style.transform = `translate3d(${g.x}px, ${g.y}px, 0)`; vf.style.width = g.w + 'px'; vf.style.height = g.h + 'px'; };
     if (mode === 'snap' || mode === 'quiet' || !vf.classList.contains('is-on')) {
       vf.classList.add('no-move'); if (mode !== 'quiet') vf.classList.add('is-focusing');
-      set(); void vf.offsetWidth; vf.classList.remove('no-move');
-      requestAnimationFrame(() => requestAnimationFrame(() => vf.classList.remove('is-focusing')));
+      set();
+      requestAnimationFrame(() => { vf.classList.remove('no-move'); requestAnimationFrame(() => vf.classList.remove('is-focusing')); });
     } else set();
     vf.classList.add('is-on');
   }
@@ -1612,14 +1621,10 @@
     const key = keyOf(sc);
     if (key) focusOn(key, 'snap');
   }
-  function depthFrame(screens) {
-    const vh = innerHeight, y = scrollY, wide = Depth.wide();
-    Depth.dust.forEach((d, k) => { d.style.transform = wide ? `translate3d(0, ${r1(-Math.min(y * (k ? 0.1 : 0.045), 600))}px, 0)` : ''; });
-    screens.forEach(sc => { const r = sc.getBoundingClientRect(); const p = (r.top + Math.min(r.height, vh) / 2 - vh / 2) / vh; sc.style.setProperty('--p', Math.round(Math.max(-1.5, Math.min(1.5, p)) * 100) / 100); });
-  }
-  function placeNavInd(link) {
-    const ind = $('.nav-ind'); if (!ind || !link) return;
-    ind.style.transform = `translateX(${link.offsetLeft}px)`; ind.style.width = link.offsetWidth + 'px';
+  let navMetrics = [];
+  function placeNavInd(idx) {
+    const ind = $('.nav-ind'), m = navMetrics[idx]; if (!ind || !m) return;
+    ind.style.transform = `translate3d(${m.x}px, 0, 0)`; ind.style.width = m.w + 'px';
   }
 
   let goPage = () => {};
@@ -1629,13 +1634,19 @@
     const bar = document.querySelector('.read-progress span');
     const tabs = Array.from(document.querySelectorAll('.pager-tabs [data-page]'));
     const pages = Array.from(document.querySelectorAll('.page'));
-    let cur = 0;
+    let cur = 0, screenTops = [], maxScroll = 1, lastIdx = -1;
+    const measureDeck = () => {
+      screenTops = screens.map(sc => sc.offsetTop);
+      maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+      navMetrics = links.map(a => ({ x: a.offsetLeft, w: a.offsetWidth }));
+      if (lastIdx >= 0) placeNavInd(lastIdx);
+    };
     goPage = (i, focus) => {
       i = (i + pages.length) % pages.length;
       pages.forEach((p, k) => { p.classList.toggle('is-active', k === i); p.classList.toggle('is-before', k < i); p.setAttribute('aria-hidden', String(k !== i)); p.inert = k !== i; });
       tabs.forEach((t, k) => { t.setAttribute('aria-selected', String(k === i)); t.tabIndex = k === i ? 0 : -1; });
       const changed = i !== cur; cur = i;
-      if (changed) { animateIn(pages[i]); const k = pages[i].querySelector('[data-key]'); if (k && Depth.active && Depth.active.id === 's4') { focusOn(k, 'snap'); placeReticle(Depth.active); } }
+      if (changed) { animateIn(pages[i], true); const k = pages[i].querySelector('[data-key]'); if (k && Depth.active && Depth.active.id === 's4') { focusOn(k, 'snap'); placeReticle(Depth.active); } }
       if (focus) tabs[i].focus();
     };
     pages.forEach((p, k) => { p.inert = k !== 0; p.setAttribute('aria-hidden', String(k !== 0)); });
@@ -1644,20 +1655,33 @@
       t.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); goPage(cur + d, true); } });
     });
     document.querySelectorAll('[data-pager]').forEach(b => b.addEventListener('click', () => goPage(cur + Number(b.dataset.pager))));
+    /* 顶部章节导航点击时平滑跳转，平时滚轮/触控板原生零阻尼滚动 */
+    links.forEach(a => a.addEventListener('click', e => {
+      if (document.documentElement.classList.contains('zw-gate-open') || document.body.classList.contains('ext-on')) return;
+      const target = document.querySelector(a.getAttribute('href'));
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      try { history.replaceState(null, '', a.getAttribute('href')); } catch (err) {}
+    }));
     let ticking = false;
     const update = () => {
       ticking = false;
-      const y = scrollY + innerHeight * 0.4;
+      const sy = scrollY, y = sy + innerHeight * 0.4;
       let idx = 0;
-      screens.forEach((sc, i) => { if (sc.offsetTop <= y) idx = i; });
-      links.forEach((a, i) => a.classList.toggle('is-active', i === idx));
-      if (lastIdx !== idx) { lastIdx = idx; placeNavInd(links[idx]); activate(screens[idx]); }
-      const max = document.documentElement.scrollHeight - innerHeight;
-      if (bar) bar.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
-      depthFrame(screens);
+      for (let i = 0; i < screenTops.length; i++) if (screenTops[i] <= y) idx = i;
+      if (lastIdx !== idx) {
+        lastIdx = idx;
+        links.forEach((a, i) => a.classList.toggle('is-active', i === idx));
+        placeNavInd(idx);
+        activate(screens[idx]);
+      }
+      if (bar) bar.style.transform = `scaleX(${Math.min(1, Math.max(0, sy / maxScroll))})`;
     };
-    let lastIdx = -1;
-    addEventListener('resize', () => { const a = links[Math.max(0, lastIdx)]; placeNavInd(a); });
+    measureDeck();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureDeck);
+    let rTimer = 0;
+    addEventListener('resize', () => { clearTimeout(rTimer); rTimer = setTimeout(measureDeck, 140); }, { passive: true });
     addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } Tip.hide(); }, { passive: true });
     update();
     const findings = $('#s4');
@@ -1671,11 +1695,11 @@
     if ('IntersectionObserver' in window && !reduceMotion) {
       const io = new IntersectionObserver(entries => entries.forEach(en => {
         const sc = en.target;
-        if (en.intersectionRatio >= 0.25 && !sc.classList.contains('is-in')) { sc.classList.add('is-in'); animateIn(sc.id === 's4' ? pages[cur] : sc); }
-        else if (en.intersectionRatio === 0) sc.classList.remove('is-in');
-      }), { threshold: [0, 0.25] });
+        sc.classList.toggle('is-visible', en.intersectionRatio > 0);
+        if (en.intersectionRatio >= 0.15 && !sc.classList.contains('is-in')) { sc.classList.add('is-in'); animateIn(sc.id === 's4' ? pages[cur] : sc); }
+      }), { threshold: [0, 0.15] });
       screens.forEach(sc => io.observe(sc));
-    } else screens.forEach(sc => sc.classList.add('is-in'));
+    } else screens.forEach(sc => { sc.classList.add('is-in', 'is-visible'); });
     document.addEventListener('click', e => { const a = e.target.closest('a[data-page]'); if (a) goPage(Number(a.dataset.page)); });
   }
   function initUI() {
@@ -1719,15 +1743,10 @@
   async function init() {
     const legacy = new URLSearchParams(location.search);
     const chapter = legacy.get('chapter');
-    if (chapter === 'atlas' || location.hash === '#landscape') {
-      const target = new URL('legacy.html', location.href);
-      target.search = location.search;
-      target.searchParams.set('chapter', 'atlas');
-      location.replace(target.href);
-      return;
-    }
+    /* 旧链接 ?chapter=atlas 与 #landscape 改到同页的图册（src/zhiwei-explore.js） */
+    if (chapter === 'atlas' || location.hash === '#landscape') { try { history.replaceState(null, '', location.pathname + '#atlas'); } catch (e) { location.hash = '#atlas'; } }
     const section = {home:'s1', question:'s1', collection:'s2', cleaning:'s3', findings:'s4', conclusion:'s5'}[chapter];
-    if (section && !location.hash) history.replaceState(null, '', location.pathname + location.search + '#' + section);
+    if (section && !location.hash) { try { history.replaceState(null, '', location.pathname + location.search + '#' + section); } catch (e) { location.hash = '#' + section; } }
     Tip.el = $('#tooltip');
     initUI();
     let M;

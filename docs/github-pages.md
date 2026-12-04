@@ -1,19 +1,33 @@
-# GitHub Pages 发布
+# 在线部署与离线分发
 
-[← 项目首页](../README.md) · [测试说明](../tests/README.md) · [访问路径](pages-preview.md)
+[← 项目首页](../README.md) · [系统说明](../app/README.md) · [测试说明](../tests/README.md)
 
-仓库为 <https://github.com/Fwlyii/dataAnalysis-vision>，主分支是 `main`，站点地址为 <https://fwlyii.github.io/dataAnalysis-vision/>。网站是否已经更新，以该提交的部署工作流结果为准。
+## 1. 离线单文件分发（推荐直接分享）
 
-## 自动检查与发布
+仓库内直接提供自包含的 **[`app/知微_可视分析系统.html`](../app/知微_可视分析系统.html)**（内嵌优化后的 HTML/CSS/JS、6 份匿名快照 JSON、字体与 45 幅统计图）。发给他人后双击即可离线打开，无需安装任何运行环境。
 
-推送 `main` 后，[pages.yml](../.github/workflows/pages.yml) 执行课程交付结构和文档链接检查，下载科研校验需要的单个匿名统一表，再运行入口、五屏、历史图册与科研保护检查。验证通过且仓库已启用 Pages 时，上传 `app/dist/` 并发布；尚未启用时跳过发布，保留完整检查结果。
+修改源码后可通过以下标准库命令重新打包：
 
-对 `main` 的 Pull Request 运行同样的验证，不部署网站。工作流不再依赖其他仓库或独立旧预览分支。
+```bash
+python3 scripts/system/build_web_app.py --standalone
+```
 
-2026-11-20 整理时，本仓库尚未启用 Pages。需要在线发布时，在仓库 Settings → Pages 选择 **GitHub Actions** 作为来源，然后手动运行工作流或推送 `main`。工作流未成功、Pages 未启用或部署仍在运行时，可使用[本地启动方式](../README.md#quick-start)预览。
+## 2. GitHub Pages 在线发布
 
-验证报告保存在 Actions 的 `coursework-validation` 产物中，包含五球入口、主展示与历史图册结果。
+仓库地址为 <https://github.com/Fwlyii/dataAnalysis-vision>，主分支为 `main`，启用 Pages 后站点地址为 <https://fwlyii.github.io/dataAnalysis-vision/>。
 
-## 发布内容
+每次推送 `main` 后，[.github/workflows/pages.yml](../.github/workflows/pages.yml) 会自动执行：
 
-静态产物包含本地字体、SVG、四份研究快照，以及课程要求、案例报告和答辩 PDF。运行网站不发送模型请求。`app/dist/` 不提交到源码仓库，由工作流从当前源码重新构建。
+1. `python3 scripts/system/check_coursework.py`（核对交付物、单文件 HTML 与全部本地链接）
+2. `python3 scripts/system/build_web_app.py`（使用 Python 标准库构建静态产物 `app/dist/`）
+3. 若仓库 Settings → Pages 已将来源设为 **GitHub Actions**，则自动部署 `app/dist/`；未启用时保留校验结果并跳过发布。
+
+## 3. 页面直达路径（本地服务与 Pages 通用）
+
+| 视图 | 相对路径 |
+|---|---|
+| 五球入口 | `/` 或 `/#gateway` |
+| 主站五屏 | `/#s1` · `/#s2` · `/#s3` · `/#s4` · `/#s5` |
+| 同页探索台（13 类交互视图） | `/#explore` |
+| 同页图册（45 幅统计图） | `/#atlas` |
+| 完整课程报告 / 课程要求 / 案例报告 / 答辩 PPT | `/data/course-report.pdf` · `/data/course-assignment.pdf` · `/data/case-report.pdf` · `/data/defense-slides.pdf` |

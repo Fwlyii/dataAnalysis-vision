@@ -1,12 +1,15 @@
-# 脚本入口
+# 脚本入口 (`scripts/`)
 
-- `acquisition/`：reasoning、document_qa、code_generation、document_positions、code_repair五个采集入口。默认不调用API。
-- `cleaning/`：原始校验、基线解析、代码/位置/修复规范表、统一匿名特征、字段与缺失统计。
-- `analysis/`：基线配对、提示变体、代码诊断与故事证据。专用位置/修复分析在experiments对应模块。
-- `figures/`：出版SVG与五章主图。英文Times New Roman。
-- `system/`：视图快照和标准库网页打包。
-- `delivery/`：参考报告/PPT文档生成及研究资料审计。最终视频人工录制，不再生成重复提交包。
-- `pipeline.py`：离线阶段入口，绝不调采集或代码执行。
-- `reproduce_anonymous.py`：统一匿名表→全方向条件汇总。
+[← 项目首页](../README.md) · [复现说明](../docs/reproducibility.md)
 
-输入、输出和完整命令见docs/project-summary.md与docs/reproducibility.md。
+- `acquisition/`：5 个方向的批量采集入口（默认不调用 API，仅明确执行时发起请求）。
+- `cleaning/`：原始数据校验、基线解析、代码/位置/修复清洗、行为与形态分类审计、21 列统一匿名特征构建。
+- `analysis/`：基线配对比较、提示变体分析、代码诊断与统计汇总。
+- `figures/`：离线科研统计图绘制脚本。
+- `system/`：
+  - `build_web_app.py`：Python 标准库构建静态站点 `app/dist/`（加 `--standalone` 同步生成单文件离线版 `app/知微_可视分析系统.html`）。
+  - `check_coursework.py`：交付物、单文件 HTML 与全部文档链接静态检验。
+  - `export_baseline_features.py` / `export_special_records.py`：匿名特征导出。
+- `delivery/`：10 页案例报告与 12 页答辩 PPT 生成脚本。
+- `pipeline.py`：离线分析总流水线入口（`python3 scripts/pipeline.py all --plan`）。
+- `reproduce_anonymous.py`：从统一匿名表复算各方向条件汇总。

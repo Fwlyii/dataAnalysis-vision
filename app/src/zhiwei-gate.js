@@ -16,9 +16,11 @@
   let previous = /^#s[1-5]$/.test(location.hash) ? location.hash : '#s1';
   let introTimer = 0, frame = 0, lastFrame = 0, introElapsed = 0, lastTime = 0;
   let token = 0, flight = null, flightAnimation = null, pointerFrame = 0;
-  let width = 0, height = 0, particles = [];
+  let width = 0, height = 0, centerX = 0, centerY = 0, particles = [];
+  const sceneEl = gate.querySelector('.zw-gate-scene');
   let focusOnArrival = false;
   let destination = previous;
+  const safePush = hash => { try { history.pushState(null, '', hash); } catch (e) { location.hash = hash; } };
   for (let index = 0; index < 96; index++) {
     const angle = index / 96 * Math.PI * 2;
     const length = index % 8 === 0 ? 11 : index % 4 === 0 ? 6 : 3;
@@ -62,50 +64,58 @@
     footer.inert = true;
     if (focus) skip.focus({preventScroll: true});
     status.textContent = '正在聚焦研究现场，可以跳过开场。';
-    introTimer = setTimeout(finishIntro, 3400);
+    introTimer = setTimeout(finishIntro, 1800);
   }
   function resizeField() {
     width = gate.clientWidth;
     height = gate.clientHeight;
-    const ratio = Math.min(devicePixelRatio || 1, 1.75);
-    canvas.width = width * ratio;
-    canvas.height = height * ratio;
+    centerX = width * .5;
+    centerY = (sceneEl ? sceneEl.offsetTop + (width <= 700 ? 105 : sceneEl.clientHeight * .453) : height * .45);
+    const ratio = Math.min(devicePixelRatio || 1, 1.25);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
     context?.setTransform(ratio, 0, 0, ratio, 0, 0);
-    particles = Array.from({length: width < 700 ? 65 : 140}, (_, index) => ({
+    particles = Array.from({length: width < 700 ? 45 : 90}, (_, index) => ({
       x: ((index * 373 + 137) % 997) / 997 * width,
       y: ((index * 211 + 53) % 991) / 991 * height,
       phase: index * 2.39996,
-      radius: index % 9 === 0 ? 1.1 : .55
+      bright: index % 9 === 0,
+      radius: index % 9 === 0 ? 1.15 : .65
     }));
     drawField(performance.now());
   }
   function drawField(time) {
     if (!context) return;
     context.clearRect(0, 0, width, height);
-    const scene = gate.querySelector('.zw-gate-scene');
-    const centerX = width * .5;
-    const centerY = scene.offsetTop + (width <= 700 ? 105 : scene.clientHeight * .453);
-    const focus = gate.dataset.phase === 'intro' ? Math.sin(Math.min(1, introElapsed / 2700) * Math.PI) : 0;
-    for (const particle of particles) {
-      const drift = preference.matches ? 0 : time * .00012;
-      const restX = particle.x + Math.sin(drift + particle.phase) * 12;
-      const restY = particle.y + Math.cos(drift * .7 + particle.phase) * 9;
-      const targetX = centerX + Math.cos(particle.phase) * Math.min(width * .14, 175);
-      const targetY = centerY + Math.sin(particle.phase) * Math.min(width * .14, 175);
-      const currentX = restX + (targetX - restX) * focus;
-      const currentY = restY + (targetY - restY) * focus;
-      context.fillStyle = particle.radius > 1 ? '#cecaff99' : '#b8c4ed55';
+    const intro = gate.dataset.phase === 'intro';
+    const focus = intro ? Math.sin(Math.min(1, introElapsed / 1500) * Math.PI) : 0;
+    const drift = preference.matches ? 0 : time * .0001;
+    const ringR = Math.min(width * .14, 175);
+    for (let pass = 0; pass < 2; pass++) {
+      const wantBright = pass === 1;
+      context.fillStyle = wantBright ? '#cecaff99' : '#b8c4ed55';
       context.beginPath();
-      context.arc(currentX, currentY, particle.radius, 0, Math.PI * 2);
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (p.bright !== wantBright) continue;
+        const rx = p.x + Math.sin(drift + p.phase) * 10;
+        const ry = p.y + Math.cos(drift * .7 + p.phase) * 8;
+        const cx = focus ? rx + (centerX + Math.cos(p.phase) * ringR - rx) * focus : rx;
+        const cy = focus ? ry + (centerY + Math.sin(p.phase) * ringR - ry) * focus : ry;
+        context.moveTo(cx + p.radius, cy);
+        context.arc(cx, cy, p.radius, 0, Math.PI * 2);
+      }
       context.fill();
     }
   }
   function animate(time) {
     frame = 0;
     if (gate.hidden || document.hidden || preference.matches) return;
-    if (lastTime && gate.dataset.phase === 'intro') introElapsed += Math.min(time - lastTime, 80);
+    const intro = gate.dataset.phase === 'intro';
+    if (lastTime && intro) introElapsed += Math.min(time - lastTime, 80);
     lastTime = time;
-    if (time - lastFrame > 32) { drawField(time); lastFrame = time; }
+    const interval = intro ? 28 : 50;
+    if (time - lastFrame > interval) { drawField(time); lastFrame = time; }
     frame = requestAnimationFrame(animate);
   }
   function syncMotion() {
@@ -141,7 +151,7 @@
   }
   function arrive(hash, push = true) {
     previous = hash;
-    if (push && location.hash !== hash) history.pushState(null, '', hash);
+    if (push && location.hash !== hash) safePush(hash);
     close();
     const target = section(hash);
     target.scrollIntoView({behavior: 'instant', block: 'start'});
@@ -171,11 +181,11 @@
     document.body.append(flight);
     const cover = Math.hypot(Math.max(centerX, innerWidth - centerX), Math.max(centerY, innerHeight - centerY));
     try {
-      flightAnimation = flight.animate([{clipPath: `circle(0px at ${centerX}px ${centerY}px)`}, {clipPath: `circle(${cover}px at ${centerX}px ${centerY}px)`}], {duration: 520, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards'});
+      flightAnimation = flight.animate([{clipPath: `circle(0px at ${centerX}px ${centerY}px)`}, {clipPath: `circle(${cover}px at ${centerX}px ${centerY}px)`}], {duration: 360, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards'});
       await flightAnimation.finished;
       if (currentToken !== token) return;
       arrive(hash);
-      flightAnimation = flight.animate([{opacity: 1}, {opacity: 0}], {duration: 420, easing: 'ease-out', fill: 'forwards'});
+      flightAnimation = flight.animate([{opacity: 1}, {opacity: 0}], {duration: 260, easing: 'ease-out', fill: 'forwards'});
       await flightAnimation.finished;
     } catch (error) {
       if (currentToken === token) arrive(hash);
@@ -196,16 +206,21 @@
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? 4 : (index + direction + 5) % 5;
       links[next].focus();
     });
+    let linkRect = null;
+    link.addEventListener('pointerenter', () => { linkRect = link.getBoundingClientRect(); });
     link.addEventListener('pointermove', event => {
       if (event.pointerType !== 'mouse' || preference.matches || gate.dataset.phase !== 'idle') return;
+      if (!linkRect) linkRect = link.getBoundingClientRect();
+      const px = ((event.clientX - linkRect.left - linkRect.width / 2) * .08).toFixed(1) + 'px';
+      const py = ((event.clientY - linkRect.top - linkRect.height / 2) * .08).toFixed(1) + 'px';
       cancelAnimationFrame(pointerFrame);
-      const rect = link.getBoundingClientRect();
       pointerFrame = requestAnimationFrame(() => {
-        link.style.setProperty('--orb-px', ((event.clientX - rect.left - rect.width / 2) * .08) + 'px');
-        link.style.setProperty('--orb-py', ((event.clientY - rect.top - rect.height / 2) * .08) + 'px');
+        link.style.setProperty('--orb-px', px);
+        link.style.setProperty('--orb-py', py);
       });
     });
     link.addEventListener('pointerleave', () => {
+      linkRect = null;
       cancelAnimationFrame(pointerFrame);
       link.style.removeProperty('--orb-px');
       link.style.removeProperty('--orb-py');
@@ -216,7 +231,7 @@
     if (!anchor || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (anchor.matches('.brand')) {
       event.preventDefault();
-      if (location.hash !== '#gateway') history.pushState(null, '', '#gateway');
+      if (location.hash !== '#gateway') safePush('#gateway');
       open(false, true);
     } else if (!gate.hidden && anchor.matches('.deck-nav a, .zw-gate-start, .skip-link')) {
       event.preventDefault();

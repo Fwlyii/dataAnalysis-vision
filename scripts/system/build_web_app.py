@@ -1,217 +1,164 @@
-"""Build the static Chinese research app using the Python standard library."""
+"""Build the clean Zhiwei interactive web app (app/dist/) and optional single-file HTML.
+
+Uses only the Python standard library; zero third-party packages or API calls.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import argparse
 import base64
-import csv
-import gzip
 import hashlib
-import importlib.util
 import json
 import re
 import shutil
-import io
-import zipfile
-from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / 'project.json').is_file())
-APP=ROOT/'app'
+APP = ROOT / 'app'
+
+CORE_CSS = ('zhiwei.css', 'zhiwei-gate.css', 'zhiwei-explore.css')
+CORE_JS = ('src/zhiwei.js', 'src/zhiwei-gate.js', 'src/zhiwei-explore.js')
+CORE_DATA = (
+    'summary.json',
+    'research-charts.json',
+    'research-content.json',
+    'code-feedback-extension.json',
+    'explore-extra.json',
+    'atlas.json',
+)
+FONT_MIME = {'.woff2': 'font/woff2', '.ttf': 'font/ttf', '.woff': 'font/woff'}
 
 
-def _module(source, namespace, dependency=None):
-    if dependency:
-        source=re.sub(r'import\s*\{([\s\S]*?)\}\s*from\s*[\'"]\./model.js[\'"];?',lambda m:'const {'+m.group(1)+'} = '+dependency+';',source,count=1)
-    for stem,ns in [('libraries','_libraries'),('code-interactions','_codeInteractions')]:
-        source=re.sub(r'import\s*\*\s*as\s*(\w+)\s*from\s*[\'\"]\./'+stem+r'.js[\'\"];?',lambda m:'const '+m.group(1)+' = '+ns+';',source)
-    names=re.findall(r'export\s+(?:async\s+)?(?:function|const|let|class)\s+(\w+)',source)
-    source=re.sub(r'\bexport\s+','',source)
-    return f'const {namespace} = (() => {{\n{source}\nreturn {{{",".join(names)}}};\n}})();\n'
+def _sha12(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
 
 
-def build():
-    # Research figures are generated from frozen aggregate tables with stdlib only.
-    atlas_spec=importlib.util.spec_from_file_location('research_atlas',ROOT/'scripts/figures/build_research_atlas.py')
-    atlas_module=importlib.util.module_from_spec(atlas_spec)
-    atlas_spec.loader.exec_module(atlas_module)
-    atlas_module.build()
-    chart_catalog=json.loads((APP/'data/research-charts.json').read_text())
-    with zipfile.ZipFile(APP/'assets/research-svg.zip','w',zipfile.ZIP_DEFLATED) as archive:
-        archive.write(APP/'data/research-charts.json','图表目录与数值.json')
-        archive.writestr('使用说明.txt','知微科研图册\n\n全部图表为可编辑SVG，文字、坐标和真实数据均保留。每图配有数值CSV；条件、单位和来源请随图保留。页面动画与整体切换可独立美化。\n')
-        for chart in chart_catalog['charts']:
-            archive.write(APP/chart['file'],Path(chart['file']).name)
-            values=chart.get('data') or []
-            if values:
-                buffer=io.StringIO(newline='')
-                writer=csv.DictWriter(buffer,fieldnames=list(values[0]))
-                writer.writeheader();writer.writerows(values)
-                archive.writestr(chart['id']+'.csv','\ufeff'+buffer.getvalue())
-    spec=importlib.util.spec_from_file_location('demo_evidence',ROOT/'scripts/system/build_demo_evidence.py')
-    module=importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    evidence=module.build()
-    vendor_meta=json.loads((APP/'assets/vendor/visualization-libraries.json').read_text())
-    for package in vendor_meta['packages']:
-        path=APP/'assets/vendor'/package['file']
-        if hashlib.sha256(path.read_bytes()).hexdigest()!=package['sha256']:
-            raise ValueError('Local visualization dependency changed: '+package['file'])
-        if not (APP/'assets/vendor'/package['license_file']).is_file():
-            raise ValueError('Missing visualization dependency license.')
-    runtime=APP/'runtime'
-    runtime.mkdir(exist_ok=True)
-    summary=json.loads((APP/'data/summary.json').read_text())
-    logos={p.name:'data:image/svg+xml;base64,'+base64.b64encode(p.read_bytes()).decode() for p in sorted((APP/'assets/logos').glob('*.svg'))}
-    runtime.joinpath('summary.js').write_text('window.COURSE_SUMMARY='+json.dumps(summary,ensure_ascii=False,separators=(',',':'))+';\nwindow.COURSE_EVIDENCE='+json.dumps(evidence,ensure_ascii=False,separators=(',',':'))+';\nwindow.COURSE_LOGOS='+json.dumps(logos)+';\n')
-    features=gzip.decompress((APP/'data/features.json.gz').read_bytes()).decode()
-    research=json.loads((APP/'data/research-evidence.json').read_text())
-    figdir=ROOT/'reports/figures/publication'
-    figures=json.loads((figdir/'figure-metadata.json').read_text())
-    figure_keys=figures.get('figures') or [p.stem for p in sorted(figdir.glob('*.svg'))]
-    figures['figures']={key:(figdir/(key+'.svg')).read_text() for key in figure_keys}
-    runtime.joinpath('publication.js').write_text('window.COURSE_RESEARCH='+json.dumps(research,ensure_ascii=False,separators=(',',':'))+';\nwindow.COURSE_PUBLICATION='+json.dumps(figures,ensure_ascii=False,separators=(',',':'))+';\n')
-    method_path=APP/'data/method-evidence.json'
-    method_features=APP/'data/method-features.json.gz'
-    if method_path.exists():
-        runtime.joinpath('summary.js').write_text(runtime.joinpath('summary.js').read_text()+'window.COURSE_METHODS='+method_path.read_text().rstrip()+';\n')
-    method_script=''
-    if method_features.exists():
-        method_script='window.COURSE_METHOD_FEATURES='+gzip.decompress(method_features.read_bytes()).decode().rstrip()+';\n'
-    runtime.joinpath('features.js').write_text('window.COURSE_FEATURES='+features.rstrip()+';\n'+method_script)
-    runtime.joinpath('summary.js').write_text(runtime.joinpath('summary.js').read_text()+'window.COURSE_FEATURE_VERSION='+json.dumps(hashlib.sha256(runtime.joinpath('features.js').read_bytes()).hexdigest()[:12])+';\n')
-    code_path=APP/'data/code-evidence.json'
-    code={}
-    if code_path.exists():
-        code=json.loads(code_path.read_text())
-        code['scatter_spec']=json.loads((APP/'data/code-scatter.vl.json').read_text())
-        code_figures=ROOT/'reports/figures/code_generation'
-        code_meta=json.loads((code_figures/'figure-metadata.json').read_text())
-        if code_meta['source_evidence_sha256']!=hashlib.sha256(code_path.read_bytes()).hexdigest():
-            raise ValueError('Code figure evidence changed; rebuild with scripts/figures/plot_code_generation.py.')
-        code['figures']={key:(code_figures/filename).read_text() for key,filename in code_meta['figures'].items()}
-        packed_code=(APP/'data/code-features.json.gz').read_bytes()
-        if hashlib.sha256(packed_code).hexdigest()!=code['features_sha256']:
-            raise ValueError('Code scores and evidence belong to different snapshots.')
-        code_features=gzip.decompress(packed_code).decode()
-        runtime.joinpath('code-features.js').write_text('window.COURSE_CODE_FEATURES='+code_features.rstrip()+';\n')
-        code['feature_version']=hashlib.sha256(runtime.joinpath('code-features.js').read_bytes()).hexdigest()[:12]
-    runtime.joinpath('code-data.js').write_text('window.COURSE_CODE='+json.dumps(code,ensure_ascii=False,separators=(',',':'))+';\n')
-    bundle=_module((APP/'src/libraries.js').read_text(),'_libraries')
-    bundle+=_module((APP/'src/model.js').read_text(),'_model')
-    bundle+=_module((APP/'src/charts.js').read_text(),'_charts','_model')
-    bundle+=_module((APP/'src/code-interactions.js').read_text(),'_codeInteractions','_model')
-    bundle+=_module((APP/'src/code-study.js').read_text(),'_codeStudy','_model')
-    main=(APP/'src/app.js').read_text()
-    main=re.sub(r'import\s*\{([\s\S]*?)\}\s*from\s*[\'"]\./model.js[\'"];?',lambda m:'const {'+m.group(1)+'} = _model;',main,count=1)
-    main=re.sub(r'import\s*\*\s*as\s*charts\s*from\s*[\'"]\./charts.js[\'"];?','const charts = _charts;',main,count=1)
-    main=re.sub(r'import\s*\*\s*as\s*codeStudy\s*from\s*[\'\"]\./code-study.js[\'\"];?','const codeStudy = _codeStudy;',main,count=1)
-    runtime.joinpath('app.js').write_text('(()=>{\n"use strict";\n'+bundle+main+'\n})();\n')
-    story=json.loads((APP/'data/story-evidence.json').read_text())
-    story['figures']={p.stem:p.read_text() for p in sorted((APP/'assets/story').glob('*.svg'))}
-    runtime.joinpath('story-data.js').write_text('window.LENS_STORY='+json.dumps(story,ensure_ascii=False,separators=(',',':'))+';\n')
-    shutil.copy2(APP/'src/story.js',runtime/'story.js')
-    shutil.copy2(APP/'src/story-charts.js',runtime/'story-charts.js')
-    narrative=json.loads((APP/'data/narrative-evidence.json').read_text())
-    positions={'begin':'Position 1','start':'Position 1','front':'Position 1','middle':'Position 10','end':'Position 20','last':'Position 20','back':'Position 20'}
-    document_profiles=[]
-    for row in summary['cells']:
-        if row['dataset']=='document_qa' and row['task']=='document_qa' and row['documents']==20:
-            document_profiles.append({'model':row['model'],'task':positions[row['position']],
-                'prompt':row['prompt'],'questions':row['questions'],
-                'score_pct':100*row['scores'][2]/row['n'],
-                'mean_tokens':row['tokens']/row['token_n']})
-    with (ROOT/'reports/code_generation/conditions.csv').open(encoding='utf-8-sig') as stream:
-        code_profiles=[{'model':row['model'],'task':'CodePromptEval','prompt':row['prompt'],
-            'questions':int(row['questions']),'score_pct':100*float(row['pass_1']),
-            'mean_tokens':float(row['mean_output_tokens'])}
-            for row in csv.DictReader(stream) if row['prompt']!='__all']
-    narrative['profiles_by_direction']={'reasoning':narrative['profiles'],
-        'document_qa':document_profiles,'code_generation':code_profiles}
-    for direction,config in narrative['directions'].items():
-        for model in config['models']:
-            for task in config['groups']:
-                rows=[r for r in narrative['profiles_by_direction'][direction] if r['model']==model and r['task']==task]
-                if len(rows)!=31 or len({r['prompt'] for r in rows})!=31:
-                    raise ValueError(f'Incomplete narrative profiles: {direction}/{model}/{task}')
-    (APP/'data/narrative-evidence.json').write_text(json.dumps(narrative,ensure_ascii=False,separators=(',',':'))+'\n')
-    narrative['figures']={p.stem:p.read_text() for p in sorted((APP/'assets/narrative').glob('*.svg'))}
-    runtime.joinpath('narrative-data.js').write_text('window.LENS_NARRATIVE='+json.dumps(narrative,ensure_ascii=False,separators=(',',':'))+';\n')
-    shutil.copy2(APP/'src/narrative.js',runtime/'narrative.js')
-    for name in ['intro.js','refinement.js','gateway.js','interaction.js']:
-        shutil.copy2(APP/'src'/name,runtime/name)
-    index=APP/'explore.html'
-    markup=index.read_text()
-    for asset in ['styles.css','refinement.css','content-layout.css','palette.css','interaction.css','runtime/refinement.js','runtime/interaction.js','runtime/summary.js','runtime/publication.js','runtime/code-data.js','runtime/app.js']:
-        digest=hashlib.sha256((APP/asset).read_bytes()).hexdigest()[:12]
-        markup=re.sub(r'([\"\"])'+re.escape(asset)+r'(?:\?v=[a-f0-9]+)?([\"\"])',lambda m:m.group(1)+asset+'?v='+digest+m.group(2),markup)
-    index.write_text(markup)
-    story_index=APP/'index.html'
-    markup=story_index.read_text()
-    for asset in ['story.css','refinement.css','content-layout.css','palette.css','interaction.css','intro.css','gateway.css','runtime/gateway.js','runtime/intro.js','runtime/refinement.js','runtime/interaction.js','runtime/story-data.js','runtime/story.js','runtime/story-charts.js','runtime/narrative-data.js','runtime/narrative.js']:
-        digest=hashlib.sha256((APP/asset).read_bytes()).hexdigest()[:12]
-        markup=re.sub(r'([\"\"])'+re.escape(asset)+r'(?:\?v=[^\"\']+)?([\"\"])',lambda m:m.group(1)+asset+'?v='+digest+m.group(2),markup)
-    story_index.write_text(markup)
-    dist=APP/'dist'
-    if dist.exists():shutil.rmtree(dist)
-    dist.mkdir()
-    for name in ['index.html','legacy.html','explore.html','styles.css','story.css','refinement.css','content-layout.css','palette.css','interaction.css','intro.css','gateway.css']:
-        shutil.copy2(APP/name,dist/name)
-    for name in ['assets','runtime']:
-        shutil.copytree(APP/name,dist/name,dirs_exist_ok=True)
-    shutil.copy2(APP/'zhiwei-gate.css',dist/'zhiwei-gate.css')
-    shutil.copytree(APP/'src',dist/'src',dirs_exist_ok=True)
-    for name in ['zhiwei.css','research.css','research-content.css','research-explorer.css','research-home.css','research-feedback-extension.css','research-ocean.css','research-content-ocean.css','research-findings-compact.css']:
-        shutil.copy2(APP/name,dist/name)
-    (dist/'data').mkdir(exist_ok=True)
-    for name in ['summary.json','demo-evidence.json','research-charts.json','research-content.json']:
-        shutil.copy2(APP/'data'/name,dist/'data'/name)
-    for name in ['special-records.json.gz']:
-        if (APP/'data'/name).exists():shutil.copy2(APP/'data'/name,dist/'data'/name)
-    supplement=APP/'data/code-feedback-extension.json'
-    if supplement.exists():
-        publication=json.loads(supplement.read_text())
-        measured=publication.get('evidence') or {}
-        if measured.get('synthetic') is not False or measured.get('status')!='complete' or measured.get('coverage',{}).get('complete') is not True or measured.get('strong_trajectory_complete') is not True:
-            raise ValueError('Code feedback supplement is not a fully measured real batch')
-        for chart in publication['figures']:
-            if not (dist/'assets/research-extension'/chart['file']).is_file():raise ValueError('Missing supplementary SVG')
-        shutil.copy2(supplement,dist/'data'/supplement.name)
-        # Keep the protected 37-figure archive intact; the measured extension
-        # has its own SVG/CSV pack and an anonymous provenance snapshot.
-        feedback_archive=APP/'assets/research-feedback-svg.zip'
-        with zipfile.ZipFile(feedback_archive,'w',zipfile.ZIP_DEFLATED) as archive:
-            archive.write(supplement,'补充实验证据与图表目录.json')
-            archive.writestr('使用说明.txt','代码执行反馈补充实验\n六组反馈、三份独立初稿及完整保留测试。\n新批次与历史Mini复核分别解释，不能合并独立样本。\n全部SVG可编辑；请保留坐标、区间、分母、资源预算与测试口径。\n')
-            for path in sorted((APP/'assets/research-extension').rglob('*')):
-                if path.is_file() and path.suffix in {'.svg','.csv'}:
-                    archive.write(path,str(path.relative_to(APP/'assets/research-extension')))
-        shutil.copy2(feedback_archive,dist/'assets'/feedback_archive.name)
-    for name in ['findings.md','README.md']:
-        shutil.copy2(ROOT/'reports/baseline'/name,dist/'data'/f'analysis-{name}')
-    shutil.copy2(ROOT/'data/processed/data_dictionary.tsv',dist/'data/data_dictionary.tsv')
-    shutil.copy2(ROOT/'guide/数据分析和可视化-题目2.pdf',dist/'data/course-assignment.pdf')
-    shutil.copy2(ROOT/'report/case_report.pdf',dist/'data/case-report.pdf')
-    shutil.copy2(ROOT/'presentation/defense_slides.pdf',dist/'data/defense-slides.pdf')
-    for name in ['chart-coverage.md','demo-guide.md','insight-audit.md']:
-        path=ROOT/'docs'/name
-        if path.exists():shutil.copy2(path,dist/'data'/name)
-    # A live preview may retain the previous ES modules. Version local imports
-    # and the entry stylesheet/script together so a refresh cannot mix shells.
-    modules={p.name:hashlib.sha256(p.read_bytes()).hexdigest()[:12] for p in (dist/'src').glob('*.js')}
-    for path in (dist/'src').glob('*.js'):
-        source=path.read_text()
-        source=re.sub(r'([\'\"])(\./([\w.-]+\.js))(?:\?v=[a-f0-9]+)?\1',
-            lambda m:m.group(1)+m.group(2)+'?v='+modules[m.group(3)]+m.group(1) if m.group(3) in modules else m.group(0),source)
-        path.write_text(source)
-    for entry in ['index.html','legacy.html']:
-        markup=(dist/entry).read_text()
-        markup=re.sub(r'<meta name="code-feedback-extension"[^>]*>\s*','',markup)
-        if supplement.exists():
-            supplement_sha=hashlib.sha256(supplement.read_bytes()).hexdigest()[:12]
-            markup=markup.replace('</head>',f'<meta name="code-feedback-extension" content="data/code-feedback-extension.json?v={supplement_sha}">\n</head>')
-        for asset in ['zhiwei.css','src/zhiwei.js','zhiwei-gate.css','src/zhiwei-gate.js','research.css','research-content.css','research-explorer.css','research-home.css','research-feedback-extension.css','research-ocean.css','research-content-ocean.css','research-findings-compact.css','src/research.js']:
-            digest=hashlib.sha256((dist/asset).read_bytes()).hexdigest()[:12]
-            markup=re.sub(r'([\'\"])'+re.escape(asset)+r'(?:\?v=[a-f0-9]+)?([\'\"])',
-                lambda m:m.group(1)+asset+'?v='+digest+m.group(2),markup)
-        (dist/entry).write_text(markup)
-    print('知微研究系统已构建：app/dist（请通过本地HTTP服务打开）。')
+def _inline_fonts(css: str) -> str:
+    def repl(match: re.Match) -> str:
+        rel = match.group(1)
+        font_path = APP / rel
+        if not font_path.is_file():
+            return match.group(0)
+        mime = FONT_MIME.get(font_path.suffix.lower(), 'application/octet-stream')
+        encoded = base64.b64encode(font_path.read_bytes()).decode('ascii')
+        return f'url("data:{mime};base64,{encoded}")'
+
+    return re.sub(r'url\(["\']?(assets/fonts/[^)"\']+)["\']?\)', repl, css)
+
+
+def _safe_json(obj) -> str:
+    text = json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
+    return text.replace('</', '<\\/').replace('<!--', '<\\!--')
+
+
+def build() -> Path:
+    """Assemble static app/dist/ with content-hashed CSS/JS and linked course PDFs."""
+    dist = APP / 'dist'
+    if dist.exists():
+        shutil.rmtree(dist)
+    (dist / 'src').mkdir(parents=True)
+    (dist / 'data').mkdir(parents=True)
+    (dist / 'assets').mkdir(parents=True)
+
+    for rel in CORE_CSS:
+        shutil.copy2(APP / rel, dist / rel)
+    for rel in CORE_JS:
+        shutil.copy2(APP / rel, dist / rel)
+    for name in CORE_DATA:
+        shutil.copy2(APP / 'data' / name, dist / 'data' / name)
+
+    for sub in ('fonts', 'atlas'):
+        src_sub = APP / 'assets' / sub
+        if src_sub.is_dir():
+            shutil.copytree(src_sub, dist / 'assets' / sub, dirs_exist_ok=True)
+
+    # Copy course deliverables for local / Pages PDF viewing
+    pdf_map = {
+        ROOT / 'report/课程报告.pdf': dist / 'data/course-report.pdf',
+        ROOT / 'guide/数据分析和可视化-题目2.pdf': dist / 'data/course-assignment.pdf',
+        ROOT / 'report/case_report.pdf': dist / 'data/case-report.pdf',
+        ROOT / 'presentation/defense_slides.pdf': dist / 'data/defense-slides.pdf',
+    }
+    for src_pdf, dst_pdf in pdf_map.items():
+        if src_pdf.is_file():
+            shutil.copy2(src_pdf, dst_pdf)
+
+    markup = (APP / 'index.html').read_text(encoding='utf-8')
+    for asset in (*CORE_CSS, *CORE_JS):
+        digest = _sha12(dist / asset)
+        markup = re.sub(
+            r'(["\'])' + re.escape(asset) + r'(?:\?v=[a-f0-9]+)?(["\'])',
+            lambda m, a=asset, d=digest: f'{m.group(1)}{a}?v={d}{m.group(2)}',
+            markup,
+        )
+    (dist / 'index.html').write_text(markup, encoding='utf-8')
+    print('知微交互系统已构建：app/dist（请通过本地 HTTP 服务或 GitHub Pages 打开）。')
     return dist
 
 
-if __name__=='__main__':build()
+def build_standalone(output: Path | None = None) -> Path:
+    """Bundle HTML + CSS + JS + 6 JSON + fonts + 45 WebP atlas charts into one offline HTML file."""
+    target = output or (APP / '知微_可视分析系统.html')
+    html = (APP / 'index.html').read_text(encoding='utf-8')
+
+    all_css = '\n'.join(
+        f'/* === {name} === */\n' + _inline_fonts((APP / name).read_text(encoding='utf-8'))
+        for name in CORE_CSS
+    )
+    summary = json.loads((APP / 'data/summary.json').read_text(encoding='utf-8'))
+    charts = json.loads((APP / 'data/research-charts.json').read_text(encoding='utf-8'))
+    content = json.loads((APP / 'data/research-content.json').read_text(encoding='utf-8'))
+    feedback = json.loads((APP / 'data/code-feedback-extension.json').read_text(encoding='utf-8'))
+    explore_extra = json.loads((APP / 'data/explore-extra.json').read_text(encoding='utf-8'))
+    atlas_raw = json.loads((APP / 'data/atlas.json').read_text(encoding='utf-8'))
+
+    atlas_embedded = []
+    for item in atlas_raw:
+        entry = dict(item)
+        img_path = APP / entry['img']
+        entry['img'] = 'data:image/webp;base64,' + base64.b64encode(img_path.read_bytes()).decode('ascii')
+        atlas_embedded.append(entry)
+
+    data_script = (
+        'window.__ZW_DATA__=' + _safe_json({'summary': summary, 'charts': charts, 'content': content, 'feedback': feedback})
+        + ';\nwindow.__ZW_EXT__=' + _safe_json(explore_extra)
+        + ';\nwindow.__ZW_ATLAS__=' + _safe_json(atlas_embedded) + ';'
+    )
+    all_js = '\n'.join(
+        f'/* === {rel} === */\n' + (APP / rel).read_text(encoding='utf-8').replace('</script>', '<\\/script>')
+        for rel in CORE_JS
+    )
+
+    html = re.sub(r'<link rel="stylesheet" href="zhiwei(?:-gate|-explore)?\.css">\s*', '', html)
+    html = re.sub(r'<script defer src="src/zhiwei(?:-gate|-explore)?\.js"></script>\s*', '', html)
+
+    # Point PDF links to GitHub so the standalone file has zero broken relative links
+    gh_base = 'https://github.com/Fwlyii/dataAnalysis-vision/blob/main'
+    replacements = {
+        'href="data/course-report.pdf"': f'href="{gh_base}/report/%E8%AF%BE%E7%A8%8B%E6%8A%A5%E5%91%8A.pdf"',
+        'href="data/course-assignment.pdf"': f'href="{gh_base}/guide/%E6%95%B0%E6%8D%AE%E5%88%86%E6%9E%90%E5%92%8C%E5%8F%AF%E8%A7%86%E5%8C%96-%E9%A2%98%E7%9B%AE2.pdf"',
+        'href="data/case-report.pdf"': f'href="{gh_base}/report/case_report.pdf"',
+        'href="data/defense-slides.pdf"': f'href="{gh_base}/presentation/defense_slides.pdf"',
+        '<li><b>运行</b><span><code>python3 app/launch.py</code></span></li>': '<li><b>运行</b><span>单文件离线 HTML，双击即用</span></li>',
+    }
+    for old, new in replacements.items():
+        html = html.replace(old, new)
+
+    html = html.replace('</head>', f'<style>\n{all_css}\n</style>\n</head>', 1)
+    html = html.replace('</body>', f'<script>\n{data_script}\n</script>\n<script>\n{all_js}\n</script>\n</body>', 1)
+    target.write_text(html, encoding='utf-8')
+    size_mb = target.stat().st_size / (1024 * 1024)
+    print(f'单文件离线版已生成：{target.relative_to(ROOT)}（{size_mb:.2f} MB）')
+    return target
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--standalone', action='store_true', help='同时重新生成 app/知微_可视分析系统.html 单文件离线版')
+    args = parser.parse_args()
+    build()
+    if args.standalone:
+        build_standalone()
+
+
+if __name__ == '__main__':
+    main()

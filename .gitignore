@@ -11,23 +11,29 @@ __pycache__/
 venv/
 node_modules/
 .ipynb_checkpoints/
-# Generated and independently reproducible work
+
+# Generated web and LaTeX build outputs
 /build/
 /work/
 /app/dist/
 /app/runtime/
+/artifacts/
+/submission/
 *.tmp
-# Full frozen raw/processed datasets ARE included in this repository profile.
-# Large binary/data files are stored through .gitattributes / Git LFS.
+*.aux
+*.log
+*.out
+*.toc
+*.xdv
+*.thm
+*.fls
+*.fdb_latexmk
+tjumain-build.pdf
 
 .collection.lock
 .run.lock
 
-# Generated browser output and optional manual recordings
-/artifacts/
-/.impeccable/review/
-/optimization/
-/submission/
+# Large local recordings
 *.mp4
 *.mov
 *.webm

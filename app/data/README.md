@@ -1,11 +1,12 @@
-# 应用数据快照
+# 前端匿名研究快照 (`app/data/`)
 
-代码生成已接入 `code-generation@9dfc592`：完整源快照仅本机 `data/raw/code_generation/`；匿名特征 `app/data/code-features.json.gz`，统计 `code-evidence.json`；主字典和缺失报告合计 185 字段。[方法](../../docs/code-generation.md)。
+本目录仅保存交互网站运行所需的 6 份匿名聚合 JSON 快照，不包含原始对话全文、个人身份信息或任何模型 API 密钥。
 
-`summary.json` 包含 746 个实验条件汇总、按题配对比较、请求重试序列和数据来源哈希。`features.json.gz` 包含 149,200 条匿名数值/分类特征，仅供本地记录详情探索。
-
-这里不包含原始问题、回答、推理文本、个人信息、原始响应 ID 或代码。匿名编号 Z/F 表示响应，Z/C 表示独立题目；同一道题在不同条件下保留同一个匿名题号。真实请求重试记录与模型修复代码的事件严格区分。
-
-它们由仓库根目录的 `python3 scripts/system/export_baseline_features.py` 从本地清洗副本生成。运行该脚本不会调用 API。已附匿名特征快照，因此启动界面无需重新下载原始大文件或安装 Python 分析库。
-
-数据特征可按课程规范随代码提交；来源授权与团队的知情同意仍需在最终提交前核实。原始文本保存在本地且被 Git 忽略。
+| 文件 | 用途 |
+|---|---|
+| `summary.json` | 推理、多文档问答等全维度条件汇总统计 |
+| `research-charts.json` | 主站第四屏七幅核心图版的统计曲线与 95% 置信区间 |
+| `research-content.json` | 31 项提示策略元数据、实验台账与发现说明 |
+| `code-feedback-extension.json` | 代码修复补充实验（24,600 响应）的逐轮轨迹、配对差值与真实代码差异案例 |
+| `explore-extra.json` | 同页探索台 13 类交互视图的扩展统计表与匿名典型记录 |
+| `atlas.json` | 同页图册 45 幅统计图的编号、分卷、图题与图片索引 |

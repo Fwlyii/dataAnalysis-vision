@@ -10,8 +10,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0f26'/%3E%3Ccircle cx='16' cy='16' r='9.5' fill='none' stroke='%23eef0f8' stroke-width='2'/%3E%3Cpath d='M16 3v5M16 24v5M3 16h5M24 16h5' stroke='%23eef0f8' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='18.2' cy='13.8' r='2.6' fill='%23bc1e72'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="zhiwei.css">
 <link rel="stylesheet" href="zhiwei-gate.css">
+<link rel="stylesheet" href="zhiwei-explore.css">
 <script defer src="src/zhiwei.js"></script>
 <script defer src="src/zhiwei-gate.js"></script>
+<script defer src="src/zhiwei-explore.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">跳到正文</a>
@@ -32,6 +34,7 @@
     <a href="#s4"><b>04</b>核心发现</a>
     <a href="#s5"><b>05</b>结论与反思</a>
   </nav>
+  <nav class="app-nav" aria-label="探索台与图册"><a href="#explore" data-v="explore">探索台</a><a href="#atlas" data-v="atlas">图册</a></nav>
   <button class="present-btn" type="button" id="present-btn" aria-pressed="false" hidden>全屏放映</button>
   <div class="read-progress" aria-hidden="true"><span></span></div>
 </header>
@@ -83,7 +86,7 @@
       </a>
     </nav>
   </div>
-  <footer class="zw-gate-footer"><button type="button" class="zw-gate-replay">重播开场 <span aria-hidden="true">↺</span></button><span>点击光球进入 · 页内滚动浏览 · 左上角返回</span><a href="#s1" class="zw-gate-start">顺序阅读 <span aria-hidden="true">↓</span></a></footer>
+  <footer class="zw-gate-footer"><button type="button" class="zw-gate-replay">重播开场 <span aria-hidden="true">↺</span></button><span>点击光球进入 · 页内滚动浏览 · 左上角返回 · <a class="zw-gate-extra" href="#explore">探索台</a> · <a class="zw-gate-extra" href="#atlas">图册</a></span><a href="#s1" class="zw-gate-start">顺序阅读 <span aria-hidden="true">↓</span></a></footer>
   <button type="button" class="zw-gate-skip" hidden>跳过开场 <span aria-hidden="true">↗</span></button>
   <span class="sr-only zw-gate-status" role="status" aria-live="polite"></span>
 </section>
@@ -333,6 +336,7 @@
     </section>
   </div>
   <nav class="course-resources" aria-label="课程材料">
+    <a href="data/course-report.pdf" target="_blank" rel="noopener">完整课程报告 (120页) <span aria-hidden="true">↗</span></a>
     <a href="data/course-assignment.pdf" target="_blank" rel="noopener">课程要求 <span aria-hidden="true">↗</span></a>
     <a href="data/case-report.pdf" target="_blank" rel="noopener">案例报告 <span aria-hidden="true">↗</span></a>
     <a href="data/defense-slides.pdf" target="_blank" rel="noopener">答辩 PPT <span aria-hidden="true">↗</span></a>
@@ -358,5 +362,59 @@
 
 <div class="tooltip" id="tooltip" role="status" aria-live="polite" hidden></div>
 <noscript><p class="noscript">本页图表需要启用 JavaScript。</p></noscript>
+<!-- 探索台 -->
+<div class="ext-view" id="zw-explore" role="region" aria-label="探索台">
+  <div class="ext-wrap">
+    <header class="screen-head ex-head">
+      <p class="idx"><b>EX</b>探索台</p>
+      <h2>十三个视图，自由筛选</h2>
+      <div class="pager">
+        <div class="pager-tabs" role="tablist" aria-label="视图分组" id="ex-groups"></div>
+        <button type="button" class="pager-arrow" data-step="-1" aria-label="上一个视图">‹</button>
+        <button type="button" class="pager-arrow" data-step="1" aria-label="下一个视图">›</button>
+      </div>
+    </header>
+    <nav class="ex-views" id="ex-views" aria-label="本组视图"></nav>
+    <article class="panel plate ex-plate is-key" id="ex-plate">
+      <header class="panel-head">
+        <p class="tag"><b id="ex-no">01</b><span id="ex-group">代码</span></p>
+        <h3 id="ex-title">探索台</h3>
+        <div class="panel-tools">
+          <button type="button" class="table-toggle" id="ex-table">数据表</button>
+          <button type="button" class="table-toggle" id="ex-svg">导出 SVG</button>
+          <button type="button" class="table-toggle" id="ex-csv">导出 CSV</button>
+        </div>
+      </header>
+      <p class="ex-sub" id="ex-sub"></p>
+      <div class="ex-filters" id="ex-filters"></div>
+      <div class="ex-body" id="ex-body">
+        <div class="ex-chart"><div class="chart-host" id="ex-chart"></div></div>
+        <aside class="ex-detail" id="ex-detail" aria-live="polite"></aside>
+      </div>
+      <div class="ex-read" id="ex-read"></div>
+      <footer class="panel-foot ex-foot" id="ex-src"></footer>
+    </article>
+  </div>
+</div>
+
+<!-- 图册 -->
+<div class="ext-view" id="zw-atlas" role="region" aria-label="图册">
+  <div class="ext-wrap">
+    <header class="screen-head ex-head">
+      <p class="idx"><b>AT</b>图册</p>
+      <h2 id="at-title">报告中的统计图</h2>
+      <div class="pager"><div class="pager-tabs" role="tablist" aria-label="分卷" id="at-tabs"></div></div>
+    </header>
+    <div class="at-bar"><p class="at-sub" id="at-sub"></p><input class="at-search" id="at-search" type="search" placeholder="按图号或标题筛选" aria-label="按图号或标题筛选"></div>
+    <div class="at-grid" id="at-grid"></div>
+  </div>
+  <div class="at-light" id="at-light" role="dialog" aria-modal="true" aria-label="放大查看"><figure><img alt=""><figcaption></figcaption></figure></div>
+</div>
+
+<aside class="rec-drawer" id="rec-drawer" aria-hidden="true" aria-label="典型记录">
+  <header><h3>典型记录</h3><button type="button" class="ghost-btn" id="rec-close">关闭</button></header>
+  <div id="rec-body"></div>
+</aside>
+
 </body>
 </html>

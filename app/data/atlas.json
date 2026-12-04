@@ -1,0 +1,407 @@
+[
+{
+"file": "f-composition",
+"no": "4-1",
+"caption": "五项实验的响应数与因子结构（数据：采集清单；预实验不参与结论）",
+"vol": "method",
+"img": "assets/atlas/f-composition.webp",
+"w": 1100,
+"h": 450
+},
+{
+"file": "b-model-compare",
+"no": "4-2",
+"caption": "两种模型比较方式：参数量只在两个稠密模型之间比较（a），四个模型以实测输出长度为横轴比较（b）（DefaultCoT，每点 200 题）",
+"vol": "method",
+"img": "assets/atlas/b-model-compare.webp",
+"w": 1100,
+"h": 546
+},
+{
+"file": "f-pilot",
+"no": "4-4",
+"caption": "预实验：四种反馈策略下第 0～4 轮的通过率（a、b）与提前停止的开销（c）（数据：代码修复预实验，每条曲线 164 题）",
+"vol": "method",
+"img": "assets/atlas/f-pilot.webp",
+"w": 1100,
+"h": 522
+},
+{
+"file": "f-missing",
+"no": "4-8",
+"caption": "各字段在各实验中的缺失率（左，%，浅灰为无缺失）与空值的三类原因（右）（数据：统一特征表，248,586 条记录）",
+"vol": "method",
+"img": "assets/atlas/f-missing.webp",
+"w": 1100,
+"h": 1115
+},
+{
+"file": "f-style-dist",
+"no": "4-9",
+"caption": "推理与选择实验中各提示族的回答外显形态分布与截断率（数据：推理与选择实验，74,400 条回答）",
+"vol": "method",
+"img": "assets/atlas/f-style-dist.webp",
+"w": 1100,
+"h": 838
+},
+{
+"file": "f-result-state",
+"no": "4-10",
+"caption": "行为分类的结果：推理与选择的截断率（a）与代码生成的结果构成（b）（数据：推理与选择 74,400 条；代码生成 89,745 条可评回答）",
+"vol": "method",
+"img": "assets/atlas/f-result-state.webp",
+"w": 1100,
+"h": 664
+},
+{
+"file": "f-docqa-metric",
+"no": "4-12",
+"caption": "多文档问答的评分规则敏感性（数据：多文档问答实验，每模型每策略 1,200 条；误差线为以题为单位的 95% 区间）",
+"vol": "method",
+"img": "assets/atlas/f-docqa-metric.webp",
+"w": 1100,
+"h": 578
+},
+{
+"file": "f-icc",
+"no": "4-13",
+"caption": "题目层面的相关性：每道题答对的条件数分布（a）与设计效应（b）（数据：推理与选择实验，每个题库 200 题 × 124 个条件）",
+"vol": "method",
+"img": "assets/atlas/f-icc.webp",
+"w": 1100,
+"h": 624
+},
+{
+"file": "f-landscape",
+"no": "5-1",
+"caption": "31 种提示 × 4 个模型 × 3 个题库的准确率全景（%，每格 200 题，描述性；数据：推理与选择实验，74,400 条回答）",
+"vol": "reasoning",
+"img": "assets/atlas/f-landscape.webp",
+"w": 1100,
+"h": 982
+},
+{
+"file": "f-token-box",
+"no": "5-2",
+"caption": "MATH500 上七种提示下单次回答输出 Token 的分组箱线图（箱体为四分位距，中线为中位数，须线为 1.5 倍四分位距；每箱 200 条回答，描述性）",
+"vol": "reasoning",
+"img": "assets/atlas/f-token-box.webp",
+"w": 1100,
+"h": 552
+},
+{
+"file": "f-budget-concise",
+"no": "5-3",
+"caption": "输出预算与准确率（a）以及 17 组简洁分步对照（b）（数据：推理与选择、多文档问答、代码生成三项实验；a 中每点 200 题）",
+"vol": "reasoning",
+"img": "assets/atlas/f-budget-concise.webp",
+"w": 1100,
+"h": 561
+},
+{
+"file": "f-budget-models",
+"no": "5-4",
+"caption": "四个模型在 MATH500 上的输出预算散点（每点一种提示，每点 200 题；标签为全部 31 种提示的拟合斜率与 R^2）",
+"vol": "reasoning",
+"img": "assets/atlas/f-budget-models.webp",
+"w": 1100,
+"h": 526
+},
+{
+"file": "f-budget-r2",
+"no": "5-5",
+"caption": "各（模型，题库）对数拟合的 R^2（7 档词数上限，描述性）与四个模型的曲线形状",
+"vol": "reasoning",
+"img": "assets/atlas/f-budget-r2.webp",
+"w": 1100,
+"h": 617
+},
+{
+"file": "f-concise-mech",
+"no": "5-6",
+"caption": "简洁分步的机制（a）与步骤上限（b）（数据：推理与选择实验；a 为 MATH500，条形旁的分数为“原回答被截断的题数 / 挽回的题数”；每组 200 题）",
+"vol": "reasoning",
+"img": "assets/atlas/f-concise-mech.webp",
+"w": 1100,
+"h": 574
+},
+{
+"file": "f-chinese",
+"no": "5-7",
+"caption": "从 DefaultCoT 改为 ChineseCoT 后的准确率变化（a）、输出压缩（b）与 MATH500 截断率（c）（数据：推理与选择实验，每格 200 题）",
+"vol": "reasoning",
+"img": "assets/atlas/f-chinese.webp",
+"w": 1100,
+"h": 593
+},
+{
+"file": "f-chinese-mech",
+"no": "5-8",
+"caption": "中文作答的机制：MATH500 上的挽回与丢失（a），以及 12 个组合中截断率变化与准确率变化的关系（b）（数据：推理与选择实验，每点 200 题；r 为描述性相关系数）",
+"vol": "reasoning",
+"img": "assets/atlas/f-chinese-mech.webp",
+"w": 1100,
+"h": 575
+},
+{
+"file": "f-word-rebound",
+"no": "5-9",
+"caption": "四个模型随词数上限变化的平均输出（横轴为对数刻度；阴影为上限由 10 词收紧到 1 词的区间；每点 200 题）",
+"vol": "reasoning",
+"img": "assets/atlas/f-word-rebound.webp",
+"w": 1100,
+"h": 583
+},
+{
+"file": "f-limit-ratio-compliance",
+"no": "5-10",
+"caption": "字母上限收紧后的反弹倍数（a）与 Token 上限的遵从情况（b）（数据：推理与选择实验，每点 200 题）",
+"vol": "reasoning",
+"img": "assets/atlas/f-limit-ratio-compliance.webp",
+"w": 1100,
+"h": 565
+},
+{
+"file": "f-limit-conseq",
+"no": "5-11",
+"caption": "极端约束的代价（a）与 Token 上限的超限比例（b）（数据：推理与选择实验；a 中每点为一个（模型，题库）组合，b 中每格 200 条回答）",
+"vol": "reasoning",
+"img": "assets/atlas/f-limit-conseq.webp",
+"w": 1100,
+"h": 718
+},
+{
+"file": "f-code-errors",
+"no": "5-12",
+"caption": "代码生成中最常见的 8 类失败（左，31 种提示合计）与提取失败最集中的条件（右）（数据：代码生成实验，89,745 条可评回答）",
+"vol": "code",
+"img": "assets/atlas/f-code-errors.webp",
+"w": 1100,
+"h": 849
+},
+{
+"file": "f-extract-heat",
+"no": "5-13",
+"caption": "31 种提示 × 3 个模型的代码提取失败率（左）与 Pass@1（右）（%，每格 965 条可评回答，描述性；数据：代码生成实验）",
+"vol": "code",
+"img": "assets/atlas/f-extract-heat.webp",
+"w": 1100,
+"h": 1110
+},
+{
+"file": "f-doccount",
+"no": "5-14",
+"caption": "10 篇与 20 篇文档时首、中、尾位置的末段包含率（19 种常规提示平均，每点 3,800 条回答；阴影旁的数字为两代模型的差距）",
+"vol": "docqa",
+"img": "assets/atlas/f-doccount.webp",
+"w": 1100,
+"h": 675
+},
+{
+"file": "f-docpos",
+"no": "5-15",
+"caption": "证据位置扫描：两个模型的命中率（a）与两代模型的差距 (k)（b）（20 篇文档，NoCoT，每点 200 题；色带与误差线为 95% 区间；a 的纵轴范围为 40%～82%）",
+"vol": "docqa",
+"img": "assets/atlas/f-docpos.webp",
+"w": 1100,
+"h": 893
+},
+{
+"file": "f-position-heat",
+"no": "5-16",
+"caption": "19 种常规提示在不同文档数量与证据位置下的末段包含率（%，每格 200 条回答，描述性；圆点标出中部低于首尾两端的行）",
+"vol": "docqa",
+"img": "assets/atlas/f-position-heat.webp",
+"w": 1100,
+"h": 747
+},
+{
+"file": "a-docpos-firstline",
+"no": "5-17",
+"caption": "两个模型在 10 篇与 20 篇文档下的位置概览（按首行匹配评分，19 种常规提示平均，每点 3,800 条回答）",
+"vol": "docqa",
+"img": "assets/atlas/a-docpos-firstline.webp",
+"w": 1100,
+"h": 556
+},
+{
+"file": "f-pos-robust",
+"no": "5-18",
+"caption": "位置效应的稳健性：逐提示的首尾差距之差（a）与文档由 10 篇增至 20 篇的同题变化（b）（数据：多文档问答实验，19 种常规提示，200 题；b 的误差线为 95% 区间）",
+"vol": "docqa",
+"img": "assets/atlas/f-pos-robust.webp",
+"w": 1100,
+"h": 746
+},
+{
+"file": "f-pos-pattern",
+"no": "5-19",
+"caption": "均值背后的逐题变化：每道题在 9 个位置中答对的位置数（a），以及第 1 位与第 10 位的配对结果（b）（数据：证据位置扫描，每个模型 200 题）",
+"vol": "docqa",
+"img": "assets/atlas/f-pos-pattern.webp",
+"w": 1100,
+"h": 649
+},
+{
+"file": "d-code-coverage",
+"no": "5-20",
+"caption": "三个模型在不同依赖层级上至少解出一次的题目比例（31 种提示 × 5 次采样）",
+"vol": "code",
+"img": "assets/atlas/d-code-coverage.webp",
+"w": 1100,
+"h": 599
+},
+{
+"file": "f-codegen",
+"no": "5-21",
+"caption": "不给反馈时的代码生成：重复采样（a）、提示多样性（b）与依赖层级（c）（数据：代码生成实验，193 题 × 31 种提示 × 5 次；误差线为 95% 区间）",
+"vol": "code",
+"img": "assets/atlas/f-codegen.webp",
+"w": 1100,
+"h": 592
+},
+{
+"file": "f-persist",
+"no": "5-22",
+"caption": "重复采样为什么收益有限：首次失败后的挽回（a）、错误类型的重复（b）与代码的逐字重复（c）（数据：代码生成实验，DefaultCoT，每个模型 193 题 × 5 次；a 的误差线为 95% 区间）",
+"vol": "code",
+"img": "assets/atlas/f-persist.webp",
+"w": 1100,
+"h": 565
+},
+{
+"file": "f-repair-traj",
+"no": "5-23",
+"caption": "六种反馈条件下第 0～4 轮的强保留测试与公开测试通过率（每条曲线 492 条轨迹；灰色为无执行信号的条件，由浅紫、紫到黑表示反馈信息量递增；纵轴范围为 72%～95%）",
+"vol": "repair",
+"img": "assets/atlas/f-repair-traj.webp",
+"w": 1100,
+"h": 795
+},
+{
+"file": "d-repair-endpoints",
+"no": "5-24",
+"caption": "六种反馈条件下初稿与终稿的强保留测试通过率（每点 492 份程序）",
+"vol": "repair",
+"img": "assets/atlas/d-repair-endpoints.webp",
+"w": 1100,
+"h": 584
+},
+{
+"file": "f-repair-mech",
+"no": "5-25",
+"caption": "修复率 R^+（a）、回退率 R^-（b）与开销—质量关系（c）（两个比率的分母不同，因此分栏绘制；条形旁为分子 / 分母；每个模型每种条件 492 条轨迹）",
+"vol": "repair",
+"img": "assets/atlas/f-repair-mech.webp",
+"w": 1100,
+"h": 601
+},
+{
+"file": "f-repair-forest",
+"no": "5-26",
+"caption": "第 4 轮强保留通过率的两两配对比较（差值与 95% 区间，以 164 道题为重采样单位；实心点表示区间不含 0）",
+"vol": "repair",
+"img": "assets/atlas/f-repair-forest.webp",
+"w": 1100,
+"h": 568
+},
+{
+"file": "f-repair-flow",
+"no": "5-27",
+"caption": "Qwen3-8B 的错误恢复路径：公开测试状态在第 0～4 轮之间的流动（492 份程序；节点高度与程序数成正比，左右两侧的数字为第 0 轮与第 4 轮的程序数）",
+"vol": "repair",
+"img": "assets/atlas/f-repair-flow.webp",
+"w": 1100,
+"h": 694
+},
+{
+"file": "f-repair-trans",
+"no": "5-28",
+"caption": "第 0 轮到第 1 轮：各类公开测试失败被修复的份数（分子为第 1 轮通过的份数，分母为该类初稿数；颜色深浅表示比例，描述性）",
+"vol": "repair",
+"img": "assets/atlas/f-repair-trans.webp",
+"w": 1100,
+"h": 473
+},
+{
+"file": "f-repair-rounds",
+"no": "5-29",
+"caption": "逐轮增量（a）、逐轮开销（b）与公开—保留差距（c）（数据：代码修复实验，每个模型每种条件 492 条轨迹）",
+"vol": "repair",
+"img": "assets/atlas/f-repair-rounds.webp",
+"w": 1100,
+"h": 638
+},
+{
+"file": "f-repair-stop",
+"no": "5-30",
+"caption": "提前停止的开销与质量：实心点为“首次通过公开测试即停止”的累计 Token，空心点为固定修改四轮（数据：代码修复实验，每个模型每种条件 492 条轨迹）",
+"vol": "repair",
+"img": "assets/atlas/f-repair-stop.webp",
+"w": 1100,
+"h": 560
+},
+{
+"file": "b-prompt-overview",
+"no": "A-1",
+"caption": "31 种提示在代码生成（Pass@1）与多文档问答（末段包含率）上的表现",
+"vol": "docqa",
+"img": "assets/atlas/b-prompt-overview.webp",
+"w": 1100,
+"h": 1013
+},
+{
+"file": "d-concise-labeled",
+"no": "B-1",
+"caption": "17 组 BeConcise 相对 DefaultCoT 的节省率与配对差值（编号见右侧列表）",
+"vol": "reasoning",
+"img": "assets/atlas/d-concise-labeled.webp",
+"w": 1100,
+"h": 711
+},
+{
+"file": "d-docqa-prompts",
+"no": "B-2",
+"caption": "多文档问答中 31 种提示的输出长度与命中率（a）及截断率（b）（每格 1,200 条）",
+"vol": "docqa",
+"img": "assets/atlas/d-docqa-prompts.webp",
+"w": 1100,
+"h": 915
+},
+{
+"file": "d-code-prompts",
+"no": "B-3",
+"caption": "代码生成：31 种提示的开销与通过率（a）及各依赖层级的 Pass@1（b）（误差线为 95% 区间）",
+"vol": "code",
+"img": "assets/atlas/d-code-prompts.webp",
+"w": 1100,
+"h": 657
+},
+{
+"file": "d-repair-initial",
+"no": "B-4",
+"caption": "两个模型 492 份初稿在公开测试上的错误类型分布",
+"vol": "repair",
+"img": "assets/atlas/d-repair-initial.webp",
+"w": 1100,
+"h": 589
+},
+{
+"file": "j-budget-all",
+"no": "B-5",
+"caption": "四个模型在三个题库上的输出预算散点（每点一种提示，每点 200 题）",
+"vol": "reasoning",
+"img": "assets/atlas/j-budget-all.webp",
+"w": 1100,
+"h": 1304
+},
+{
+"file": "j-pilot-rates",
+"no": "B-6",
+"caption": "预实验：四种反馈策略的修复率（a）与回退率（b）（每个模型 164 题，每题一份初稿）",
+"vol": "method",
+"img": "assets/atlas/j-pilot-rates.webp",
+"w": 1100,
+"h": 597
+}
+]
