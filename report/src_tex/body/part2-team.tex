@@ -18,14 +18,12 @@
 
 \section{协作方式}\label{sec:team-collab}
 
-\begin{wrapfigure}[13]{r}{0.48\linewidth}
-  \vspace{-10pt}
-  \centering
-  \includegraphics[width=\linewidth]{\detokenize{figures/diagrams/d09-collab-git.pdf}}
-  \caption{先约定接口、再分支并行、最后检查合并的协作流程}
-  \label{fig:collab-git}
-  \vspace{-6pt}
-\end{wrapfigure}
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.94\linewidth]{\detokenize{figures/diagrams/d09-collab-git.pdf}}
+\caption{先约定接口、再分支并行、最后检查合并的协作流程}
+\label{fig:collab-git}
+\end{figure}
 
 四个人同时改清洗脚本、统计代码、页面和报告，最容易出的问题是同一个数字在不同地方对不上。小组为此定了三条约定（图~\ref{fig:collab-git}）。第一是\textbf{接口先行}，写代码之前，用两天时间对照指导书确定各层之间的数据接口，包括清洗层输出的 21 个字段及其类型、缺失值的表示方式，以及统计层导出给前端的 JSON 快照结构。接口定下来之后，四个人在各自负责的目录中并行开发，互不等待。第二是\textbf{数字可追溯}，前端不手写任何统计数值，页面上的每个数字都要能追溯到离线脚本导出的 CSV 或 JSON 文件。第三是\textbf{合入前复核}，修改统计口径或图表后，提交者先在本地通过链接与数据一致性检查，再由另一名成员复核后合入主分支。
 

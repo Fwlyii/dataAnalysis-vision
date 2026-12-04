@@ -93,15 +93,12 @@
 
 自动评分在三处容易产生系统性偏差。正式分析之前，我们逐一抽样核对并做了校正，每一处校正都保留原始分数，另起一列记录校正后的结果。
 
-\Needspace{14\baselineskip}
-\begin{wrapfigure}[15]{l}{0.40\linewidth}
-  \vspace{-10pt}
-  \centering
-  \includegraphics[width=\linewidth]{\detokenize{figures/diagrams/d10-ast-v2-pipeline.pdf}}
-  \caption{代码评测中的目标函数四步规范化流程}
-  \label{fig:ast-v2}
-  \vspace{-6pt}
-\end{wrapfigure}
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.91\linewidth]{\detokenize{figures/diagrams/d10-ast-v2-pipeline.pdf}}
+\caption{代码评测中的目标函数四步规范化流程}
+\label{fig:ast-v2}
+\end{figure}
 
 \paragraph{代码生成：先规范化，再评测}基准中不少目标函数是类的实例方法，参考代码自带 4 格缩进，模型也常在函数外写 \texttt{import} 与辅助函数。若不做预处理直接评测，合法代码极易被误判。评测器因此按四步顺序规范化后再执行（图~\ref{fig:ast-v2}，完整代码见附录~\ref{app:code}）：第一步提取目标函数，将代码提取失败与逻辑断言失败明确分开，避免把格式问题与算法错误混为一谈；第二步去除公共缩进，避免合法的类方法直接交给 \texttt{ast.parse} 时被误判为语法错误；第三步把顶层导入与辅助函数迁入函数体，并从参考函数继承类型注解与装饰器，防止函数体因找不到外部依赖而被判为名称错误；第四步先在禁网、仅可写临时目录的受限沙箱中运行各题参考实现，再评测模型输出，避免把环境本身无法通过的坏题记为模型失败。
 
