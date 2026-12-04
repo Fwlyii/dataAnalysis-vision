@@ -31,6 +31,22 @@
 \setCJKfamilyfont{coversong}[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf}
 \xeCJKsetup{CheckSingle=true,WidowPenalty=10000}
 
+% 补足 Fandol 宋体缺少的字形，例如「啰」。
+\newcommand{\SetReportSongFallback}[1]{%
+  \setCJKfallbackfamilyfont{\CJKrmdefault}{#1}%
+  \setCJKfallbackfamilyfont{song}{#1}%
+  \xeCJKsetup{AutoFallBack=true}%
+}
+\IfFontExistsTF{Noto Serif CJK SC}{%
+  \SetReportSongFallback{Noto Serif CJK SC}%
+}{%
+  \IfFontExistsTF{Songti SC}{%
+    \SetReportSongFallback{Songti SC}%
+  }{%
+    \IfFontExistsTF{Noto Sans CJK SC}{\SetReportSongFallback{Noto Sans CJK SC}}{}%
+  }%
+}
+
 \newcommand{\song}{\CJKfamily{song}}
 \newcommand{\fs}{\CJKfamily{fs}}
 \newcommand{\kai}{\CJKfamily{kai}}

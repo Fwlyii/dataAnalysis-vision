@@ -27,6 +27,8 @@
 ## 编译方式
 
 需要安装 TeX Live（含 `xelatex`、`xdvipdfmx`、`ctex`、`xecjk`、`fandol`、`newtx`、`ntheorem`、`float`、`enumitem` 等宏包）。
+遇到 Fandol 宋体缺字时，报告会使用已安装的 Noto Serif CJK SC、macOS 宋体（Songti SC）或 Noto Sans CJK SC。Linux 上可安装 Noto Serif CJK SC 以补足缺字。
+
 在本目录下运行：
 
 ```sh
