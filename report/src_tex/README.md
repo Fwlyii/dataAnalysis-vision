@@ -29,6 +29,8 @@
 需要安装 TeX Live（含 `xelatex`、`xdvipdfmx`、`ctex`、`xecjk`、`fandol`、`newtx`、`ntheorem`、`float`、`enumitem` 等宏包）。
 遇到 Fandol 宋体缺字时，报告会使用已安装的 Noto Serif CJK SC、macOS 宋体（Songti SC）或 Noto Sans CJK SC。Linux 上可安装 Noto Serif CJK SC 以补足缺字。
 
+编译前需要为 Python 3 安装 FontTools。脚本会先在 `setup/report-fonts/` 生成用于 PDF 嵌入的 TrueType 字体，保留 Fandol 的字宽与字形。生成目录不纳入版本控制。
+
 在本目录下运行：
 
 ```sh

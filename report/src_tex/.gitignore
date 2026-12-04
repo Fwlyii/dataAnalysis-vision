@@ -15,3 +15,4 @@ tjumain.pdf
 tjumain-build.pdf
 *.thm
 figures/diagrams/src/*.pdf
+/setup/report-fonts/
