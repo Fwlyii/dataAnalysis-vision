@@ -41,6 +41,7 @@
   }
   function finishIntro() {
     clearTimeout(introTimer);
+    gate.classList.remove('from-prologue');
     gate.dataset.phase = 'idle';
     skip.hidden = true;
     replay.disabled = false;
@@ -93,7 +94,7 @@
     const ringR = Math.min(width * .14, 175);
     for (let pass = 0; pass < 2; pass++) {
       const wantBright = pass === 1;
-      context.fillStyle = wantBright ? '#cecaff99' : '#b8c4ed55';
+      context.fillStyle = wantBright ? 'rgba(167, 166, 252, 0.432)' : 'rgba(178, 172, 206, 0.297)';
       context.beginPath();
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -175,17 +176,17 @@
     const centerX = rect.left + rect.width / 2, centerY = rect.top + rect.height / 2;
     flight = document.createElement('div');
     flight.className = 'zw-gate-flight';
-    flight.style.setProperty('--tone', origin ? getComputedStyle(origin).getPropertyValue('--tone') || '173,162,255' : '173,162,255');
+    flight.style.setProperty('--tone', origin ? getComputedStyle(origin).getPropertyValue('--tone') || '155,134,242' : '155,134,242');
     flight.style.setProperty('--flight-x', centerX + 'px');
     flight.style.setProperty('--flight-y', centerY + 'px');
     document.body.append(flight);
     const cover = Math.hypot(Math.max(centerX, innerWidth - centerX), Math.max(centerY, innerHeight - centerY));
     try {
-      flightAnimation = flight.animate([{clipPath: `circle(0px at ${centerX}px ${centerY}px)`}, {clipPath: `circle(${cover}px at ${centerX}px ${centerY}px)`}], {duration: 360, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards'});
+      flightAnimation = flight.animate([{clipPath: `circle(0px at ${centerX}px ${centerY}px)`}, {clipPath: `circle(${cover}px at ${centerX}px ${centerY}px)`}], {duration: 680, easing: 'cubic-bezier(.76,0,.24,1)', fill: 'forwards'});
       await flightAnimation.finished;
       if (currentToken !== token) return;
       arrive(hash);
-      flightAnimation = flight.animate([{opacity: 1}, {opacity: 0}], {duration: 260, easing: 'ease-out', fill: 'forwards'});
+      flightAnimation = flight.animate([{opacity: 1}, {opacity: 0}], {duration: 520, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards'});
       await flightAnimation.finished;
     } catch (error) {
       if (currentToken === token) arrive(hash);
@@ -240,7 +241,11 @@
     }
   });
   skip.addEventListener('click', finishIntro);
-  replay.addEventListener('click', () => playIntro(true));
+  replay.addEventListener('click', () => {
+    const prologue = window.__zwPrologue;
+    if (prologue && !preference.matches) { gate.dataset.phase = 'pre'; prologue.play(true); }
+    else playIntro(true);
+  });
   addEventListener('keydown', event => {
     if (gate.hidden || event.key !== 'Escape') return;
     event.preventDefault();
@@ -270,5 +275,31 @@
     if (!gate.hidden && gate.dataset.phase === 'entering') finishIntro();
     syncMotion();
   });
-  if (location.hash === '#gateway' || (!location.hash && !new URLSearchParams(location.search).has('chapter'))) open(!preference.matches);
+  /* 卷首题词交接：入口在题词下方就位，测出标题“知微”两字的位置交给题词，题词结束后再显示标题 */
+  const gateTitle = gate.querySelector('#zw-gate-title');
+  function beginHandoff() {
+    gate.classList.add('from-prologue');
+    gateTitle.style.opacity = '0';
+    playIntro(false);
+    try {
+      const node = gateTitle.firstChild, cs = getComputedStyle(gateTitle);
+      const ls = parseFloat(cs.letterSpacing) || 0, size = parseFloat(cs.fontSize);
+      const out = [0, 1].map(i => {
+        const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + 1);
+        const b = range.getBoundingClientRect();
+        return { x: b.left + (b.width - ls) / 2, y: b.top + b.height / 2, size, ok: b.width > 0 };
+      });
+      return out.every(t => t.ok) ? out : null;
+    } catch (error) { return null; }
+  }
+  function afterPrologue(skipped) {
+    gateTitle.style.opacity = '';
+    if (skipped) finishIntro();
+  }
+  window.__zwGate = { beginHandoff, afterPrologue };
+  if (location.hash === '#gateway' || (!location.hash && !new URLSearchParams(location.search).has('chapter'))) {
+    const prologue = window.__zwPrologue;
+    if (prologue && prologue.shouldPlay()) { open(false); gate.dataset.phase = 'pre'; prologue.play(false); }
+    else open(!preference.matches);
+  }
 })();

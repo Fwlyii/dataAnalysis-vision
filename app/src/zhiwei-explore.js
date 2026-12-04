@@ -47,10 +47,10 @@
 
   /* ---------- 模型与提示 ---------- */
   const MODELS = [
-    { id: 'qwen', name: 'Qwen2.5 7B', short: 'Qwen2.5', color: '#6749e2', line: '#8f7bff' },
-    { id: 'qwen3', name: 'Qwen3 8B', short: 'Qwen3', color: '#e07227', line: '#f29a52' },
-    { id: 'deepseek', name: 'DeepSeek Flash', short: 'DeepSeek', color: '#32a67d', line: '#47c897' },
-    { id: 'hy4', name: 'HY4 preview', short: 'HY4', color: '#bc1e72', line: '#e0609a' },
+    { id: 'qwen', name: 'Qwen2.5 7B', short: 'Qwen2.5', color: '#a9a5fc', line: '#a9a5fc' },
+    { id: 'qwen3', name: 'Qwen3 8B', short: 'Qwen3', color: '#fb9257', line: '#fb9257' },
+    { id: 'deepseek', name: 'DeepSeek Flash', short: 'DeepSeek', color: '#69c7a1', line: '#69c7a1' },
+    { id: 'hy4', name: 'HY4 preview', short: 'HY4', color: '#ff81b5', line: '#ff81b5' },
   ];
   const M = Object.fromEntries(MODELS.map(m => [m.id, m]));
   const PROMPTS = ((D.content && D.content.prompts) || []).slice();
@@ -109,8 +109,8 @@
     if (title) ax.append(s('text', { x: xm != null ? xm : (x(tk[0]) + x(tk[tk.length - 1])) / 2, y: y0 + 36, 'text-anchor': 'middle', text: title }));
     g.append(ax);
   }
-  const seqFill = t => { t = Math.max(0, Math.min(1, t)); const l = 22 + t * 52, a = .22 + t * .7; return `hsla(252, ${55 + t * 30}%, ${l}%, ${a})`; };
-  const seqText = t => (t > .62 ? '#fff' : 'var(--ink-2)');
+  const seqFill = t => { t = Math.max(0, Math.min(1, t)); return `hsl(252, ${24 + t * 48}%, ${95 - t * 49}%)`; };
+  const seqText = t => (t > .56 ? '#2b1b51' : '#eae8f6');
   const SHAPES = { '数学推理与多选': 'circle', '开放域多文档问答': 'diamond', '代码生成 (Pass@1)': 'square' };
   function shape(kind, x, y, r, attrs) {
     if (kind === 'square') return s('rect', Object.assign({ x: x - r * .88, y: y - r * .88, width: r * 1.76, height: r * 1.76, rx: 2 }, attrs));
@@ -127,8 +127,8 @@
     if (!svg) return;
     const c = svg.cloneNode(true), vb = (svg.getAttribute('viewBox') || '0 0 800 500').split(' ').map(Number);
     c.setAttribute('xmlns', NS);
-    c.insertBefore(s('style', { text: '.ax text,.lbl{fill:#8c93b8;font:11px sans-serif}.lbl-strong{fill:#fff;font:600 12px sans-serif}.ax line,.ax path{stroke:rgba(255,255,255,.24)}.gridl{stroke:rgba(255,255,255,.07)}.brush-rect{fill:rgba(173,162,255,.12);stroke:#ada2ff;stroke-dasharray:4 3}text{font-family:sans-serif}' }), c.firstChild);
-    c.insertBefore(s('rect', { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: '#0b1030' }), c.childNodes[1]);
+    c.insertBefore(s('style', { text: '.ax text,.lbl{fill:#b6b4c2;font:11px sans-serif}.lbl-strong{fill:#eae8f6;font:600 12px sans-serif}.ax line,.ax path{stroke:rgba(234, 232, 246, 0.276)}.gridl{stroke:rgba(234, 232, 246, 0.081)}.brush-rect{fill:rgba(169, 165, 252, 0.162);stroke:#a7a6fc;stroke-dasharray:4 3}text{font-family:sans-serif}' }), c.firstChild);
+    c.insertBefore(s('rect', { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: '#2b1b51' }), c.childNodes[1]);
     download(name + '.svg', new Blob([new XMLSerializer().serializeToString(c)], { type: 'image/svg+xml' }));
   }
   function exportCSV(rows, name) {
@@ -210,6 +210,7 @@
       return [seg('指标', [['p1', 'Pass@1'], ['p5', 'Pass@5']], ST.metric, v => set({ metric: v })),
         chips('模型', MODELS.filter(m => m.id !== 'hy4'), activeModels(['deepseek', 'qwen', 'qwen3']), a => set({ models: a })),
         h('button', { type: 'button', class: 'table-toggle', text: '清除框选', onclick: () => set({ brush: null }) }),
+        h('button', { type: 'button', class: 'table-toggle', text: '复现案例框选', title: '一键框选左下角 4 个低通过率条件（报告 5.8 节的探索案例）', onclick: () => set({ brush: [40, 150, 0, 6.5] }) }),
         h('span', { class: 'note', text: '在图上拖动即可框选' })];
     },
     render(host, W) {
@@ -221,11 +222,20 @@
       yAxis(svg, y, ticks(0, ymax, 5), m.l, W - m.r, v => v + '%', key === 'p5' ? 'Pass@5（%）' : 'Pass@1（%）');
       xAxis(svg, x, [0, 100, 200, 300, 400, 500, 600, 700], H - m.b, v => v, '平均输出 Token（每次调用）');
       const b = ST.brush, inB = c => b && c.t >= b[0] && c.t <= b[1] && c[key] >= b[2] && c[key] <= b[3];
-      if (b) svg.append(s('rect', { class: 'brush-rect', x: x(b[0]), y: y(b[3]), width: x(b[1]) - x(b[0]), height: y(b[2]) - y(b[3]), rx: 4 }));
+      if (b) {
+        svg.append(s('rect', { class: 'brush-rect', x: x(b[0]), y: y(b[3]), width: x(b[1]) - x(b[0]), height: y(b[2]) - y(b[3]), rx: 4 }));
+      } else if (key === 'p1') {
+        const hint = s('g', { 'pointer-events': 'none' });
+        hint.append(
+          s('rect', { x: x(42), y: y(6.4), width: x(142) - x(42), height: y(0) - y(6.4) - 2, rx: 6, fill: 'rgba(251, 146, 87, 0.108)', stroke: 'rgba(250, 147, 85, 0.878)', 'stroke-dasharray': '4 3', 'stroke-width': 1.15 }),
+          s('text', { x: x(150), y: y(3.0), fill: '#f8945d', 'font-size': 11, 'font-weight': 500, text: '← 左下角：通过率极低，输出却不长' })
+        );
+        svg.append(hint);
+      }
       const gp = s('g'); svg.append(gp);
       pts.forEach(c => {
         const on = !b || inB(c);
-        const dot = s('circle', { cx: x(c.t), cy: y(c[key]), r: on ? 5.2 : 4, fill: M[c.m].line, 'fill-opacity': on ? .92 : .18, stroke: on ? 'rgba(255,255,255,.75)' : 'none', 'stroke-width': .8 });
+        const dot = s('circle', { cx: x(c.t), cy: y(c[key]), r: on ? 5.2 : 4, fill: M[c.m].line, 'fill-opacity': on ? .9 : .2, stroke: on ? '#2b1b51' : 'none', 'stroke-width': 1.1 });
         dot.addEventListener('pointermove', e => showTip(e, `${M[c.m].name} · ${c.p}`, [['Pass@1', pct(c.p1), M[c.m].line], ['Pass@5', pct(c.p5)], ['平均 Token', fmt(c.t, 0)], ['代码提取失败', pct(c.ex / c.n * 100)]], PL[c.p]));
         dot.addEventListener('pointerleave', hideTip);
         gp.append(dot);
@@ -259,14 +269,14 @@
         h('div', { class: 'kv' }, h('span', { text: '平均 Pass@1' }), h('b', { text: avg.toFixed(2) + '%' }),
           h('span', { text: '平均输出 Token' }), h('b', { text: sel.length ? fmt(sel.reduce((a, c) => a + c.t, 0) / sel.length, 0) : '—' })),
         h('h4', { text: '结果构成' }),
-        compRows([['通过', passN, n, '#4fd19a'], ['代码提取失败', exN, n, '#e0609a'], ['断言与运行失败', other, n, '#8f7bff']]),
+        compRows([['通过', passN, n, '#6fc5a1'], ['代码提取失败', exN, n, '#ff81b5'], ['断言与运行失败', other, n, '#a9a5fc']]),
         h('h4', { text: r.b ? '所选条件（按 Pass@1 升序）' : 'Pass@1 最低的条件' }),
         h('div', { class: 'mini-list' }, list.map(c => h('div', {}, h('span', { class: 'swatch-dot', style: `background:${M[c.m].color}` }), h('span', { text: c.p }), h('b', { text: pct(c.p1) }), h('em', { text: '提取 ' + pct(c.ex / c.n * 100, 0) })))),
         h('button', { type: 'button', class: 'ghost-btn', text: '查看典型记录', onclick: openRecords })];
     },
     read(r) {
       const sel = r.sel, n = sel.reduce((a, c) => a + c.n, 0), exN = sel.reduce((a, c) => a + c.ex, 0), sh = n ? exN / n * 100 : 0;
-      if (!r.b) return '多数条件聚集在 Pass@1 为 14%～32% 的带状区域，左下角另有几个条件<b>通过率极低、平均输出却不长</b>。框选左下角，可以看到这些条件的失败从哪里来。';
+      if (!r.b) return '多数条件聚集在中间的带状区域，左下角虚线框里另有几个条件<b>通过率极低、输出却不长</b>。框选它们，看看右侧的失败原因会怎样变化，再点“查看典型记录”下钻到原文。';
       return sh > 50 ? `所选 ${sel.length} 个条件中，<b>${sh.toFixed(2)}% 的回答在代码提取阶段失败</b>：模型按提示改写了表达或省略了代码块标记，评测器取不出完整函数，算法逻辑本身未必有错。`
         : `所选 ${sel.length} 个条件中，代码提取失败只占 ${sh.toFixed(2)}%，<b>失败主要发生在断言与运行阶段</b>，属于逻辑或接口错误。`;
     },
@@ -284,7 +294,7 @@
       let fam = '';
       rows.forEach((p, i) => {
         const yy = m.t + i * rowH;
-        if (FAMILY(p) !== fam) { fam = FAMILY(p); if (i) svg.append(s('line', { x1: m.l - 146, x2: W - m.r + 80, y1: yy, y2: yy, stroke: 'rgba(255,255,255,.12)' })); svg.append(s('text', { class: 'lbl', x: W - m.r + 12, y: yy + 12, text: fam })); }
+        if (FAMILY(p) !== fam) { fam = FAMILY(p); if (i) svg.append(s('line', { x1: m.l - 146, x2: W - m.r + 80, y1: yy, y2: yy, stroke: 'rgba(234, 232, 246, 0.138)' })); svg.append(s('text', { class: 'lbl', x: W - m.r + 12, y: yy + 12, text: fam })); }
         svg.append(s('text', { class: 'lbl', x: m.l - 8, y: yy + rowH * .72, 'text-anchor': 'end', text: p }));
         mids.forEach((id, j) => {
           const c = X.codegen.find(d => d.m === id && d.p === p), v = ST.heat === 'ex' ? c.ex / c.n * 100 : c.p1, t = ST.heat === 'ex' ? v / 100 : v / 40;
@@ -301,7 +311,7 @@
       const id = ST.fmodel === 'hy4' ? 'qwen3' : ST.fmodel, rows = X.codeerr.filter(r => r.model === id), tot = rows.length ? rows[0].fails : 0;
       const NAME = { assertion_failure: '断言失败', attribute_error: '属性错误', type_error: '类型错误', extraction_error: '代码提取失败', key_error: '键错误', syntax_error: '语法错误' };
       return [h('h4', { text: `${M[id].name} · 默认分步下的失败构成` }), h('div', { class: 'big' }, int(tot), h('small', { text: '条失败（965 条可评回答）' })),
-        compRows(rows.map(r => [NAME[r.kind] || r.kind, r.count, tot, r.kind === 'extraction_error' ? '#e0609a' : '#8f7bff'])),
+        compRows(rows.map(r => [NAME[r.kind] || r.kind, r.count, tot, r.kind === 'extraction_error' ? '#ff81b5' : '#a9a5fc'])),
         h('p', { class: 'muted', text: '占比以该模型在默认分步下的全部失败为分母，只列前五类。提取失败在默认分步下很少，集中出现在少数改写表达的提示上（左图亮格）。' })];
     },
     read() { return '提取失败几乎只出现在少数提示上：Qwen2.5-7B 的 NoProperGrammar 为 <b>95%</b>，Qwen3-8B 的 OnlyNumbers 为 79%，NoCoT 下 Qwen3-8B 也有 44% 的回答省略了代码块标记。默认分步下，三个模型的失败都以<b>断言失败</b>为主。'; },
@@ -326,7 +336,7 @@
         svg.append(s('path', { d: idx.map((i, j) => (j ? 'L' : 'M') + x(d.k[i]) + ' ' + y(d.v[i])).join(''), fill: 'none', stroke: M[id].line, 'stroke-width': 2.4 }));
         idx.forEach(i => {
           svg.append(s('line', { x1: x(d.k[i]), x2: x(d.k[i]), y1: y(d.lo[i]), y2: y(d.hi[i]), stroke: M[id].line, 'stroke-width': 1.4, 'stroke-opacity': .7 }));
-          const c = s('circle', { cx: x(d.k[i]), cy: y(d.v[i]), r: 5, fill: M[id].line, stroke: '#0b1030', 'stroke-width': 1.5 });
+          const c = s('circle', { cx: x(d.k[i]), cy: y(d.v[i]), r: 5, fill: M[id].line, stroke: '#2b1b51', 'stroke-width': 1.8 });
           c.addEventListener('pointermove', e => showTip(e, `${M[id].name} · K=${d.k[i]}`, [['Pass@K', pct(d.v[i], 2), M[id].line], ['95% 区间', `${fmt(d.lo[i])}～${fmt(d.hi[i])}`]]));
           c.addEventListener('pointerleave', hideTip); svg.append(c);
         });
@@ -365,10 +375,10 @@
       const H = chartH(W), m = { l: 62, r: 18, t: 26, b: 46 }, svg = frame(host, W, H);
       const y = lin(0, 850, H - m.b, m.t), gw = (W - m.l - m.r) / P.length;
       yAxis(svg, y, [0, 200, 400, 600, 800], m.l, W - m.r, v => v, '单次回答的输出 Token');
-      svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(800), y2: y(800), stroke: '#ada2ff', 'stroke-dasharray': '5 4', 'stroke-width': 1.2 }), s('text', { x: W - m.r - 4, y: y(800) - 6, 'text-anchor': 'end', 'font-size': 11, fill: '#ada2ff', text: '输出上限 800' }));
+      svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(800), y2: y(800), stroke: '#a9a5fc', 'stroke-dasharray': '5 4', 'stroke-width': 1.2 }), s('text', { x: W - m.r - 4, y: y(800) - 6, 'text-anchor': 'end', 'font-size': 11, fill: '#a7a6fc', text: '输出上限 800' }));
       P.forEach((p, i) => {
         const gx = m.l + gw * i, isSel = p === (ST.sel || 'DefaultCoT');
-        if (isSel) svg.append(s('rect', { x: gx + 2, y: m.t, width: gw - 4, height: H - m.t - m.b, rx: 8, fill: 'rgba(173,162,255,.07)' }));
+        if (isSel) svg.append(s('rect', { x: gx + 2, y: m.t, width: gw - 4, height: H - m.t - m.b, rx: 8, fill: 'rgba(169, 165, 252, 0.088)' }));
         const t = s('text', { class: isSel ? 'lbl-strong' : 'lbl', x: gx + gw / 2, y: H - m.b + 18, 'text-anchor': 'middle', text: p, style: 'cursor:pointer' });
         t.addEventListener('click', () => set({ sel: p })); svg.append(t);
         const bw = Math.min(22, (gw - 16) / ids.length - 4);
@@ -378,9 +388,9 @@
           const g = s('g');
           g.append(s('line', { x1: cx, x2: cx, y1: y(b.lo), y2: y(b.q1), stroke: col, 'stroke-width': 1.2 }), s('line', { x1: cx, x2: cx, y1: y(b.q3), y2: y(b.hi), stroke: col, 'stroke-width': 1.2 }),
             s('line', { x1: cx - bw * .3, x2: cx + bw * .3, y1: y(b.hi), y2: y(b.hi), stroke: col }), s('line', { x1: cx - bw * .3, x2: cx + bw * .3, y1: y(b.lo), y2: y(b.lo), stroke: col }),
-            s('rect', { x: cx - bw / 2, y: y(b.q3), width: bw, height: Math.max(1.5, y(b.q1) - y(b.q3)), rx: 2, fill: col, 'fill-opacity': .35, stroke: col, 'stroke-width': 1.3 }),
-            s('line', { x1: cx - bw / 2, x2: cx + bw / 2, y1: y(b.median), y2: y(b.median), stroke: '#fff', 'stroke-width': 2 }));
-          if (c) g.append(s('path', { d: `M${cx} ${y(c.tok) - 4}l4 4l-4 4l-4 -4z`, fill: '#fff', stroke: col, 'stroke-width': 1 }));
+            s('rect', { x: cx - bw / 2, y: y(b.q3), width: bw, height: Math.max(1.5, y(b.q1) - y(b.q3)), rx: 2, fill: col, 'fill-opacity': .24, stroke: col, 'stroke-width': 1.3 }),
+            s('line', { x1: cx - bw / 2, x2: cx + bw / 2, y1: y(b.median), y2: y(b.median), stroke: '#eae8f6', 'stroke-width': 2 }));
+          if (c) g.append(s('path', { d: `M${cx} ${y(c.tok) - 4}l4 4l-4 4l-4 -4z`, fill: '#2b1b51', stroke: col, 'stroke-width': 1.5 }));
           g.addEventListener('pointermove', e => showTip(e, `${M[id].name} · ${p}`, [['中位数', fmt(b.median, 0)], ['四分位距', `${fmt(b.q1, 0)}～${fmt(b.q3, 0)}`], ['须线', `${fmt(b.lo, 0)}～${fmt(b.hi, 0)}`], ['平均（◆）', c ? fmt(c.tok, 0) : '—'], ['截断率', c ? pct(c.tr) : '—']], '方块为均值'));
           g.addEventListener('pointerleave', hideTip); svg.append(g);
         });
@@ -413,7 +423,7 @@
           const r = s('rect', { x: bx + 1, y: y(v), width: bw - 3, height: y(0) - y(v), rx: 3, fill: M[id].line, 'fill-opacity': .85 });
           r.addEventListener('pointermove', e => showTip(e, `${M[id].name} · ${lv}`, [['题数', d.n], ['Pass@1', pct(d.pass1, 2)], ['95% 区间', `${fmt(d.lo)}～${fmt(d.hi)}`], ['Pass@5', pct(d.pass5, 2)], ['至少解出一次', d.solved + ' 题']]));
           r.addEventListener('pointerleave', hideTip); svg.append(r);
-          if (ST.dep === 'p1') svg.append(s('line', { x1: bx + bw / 2, x2: bx + bw / 2, y1: y(d.lo), y2: y(d.hi), stroke: '#fff', 'stroke-opacity': .65, 'stroke-width': 1.2 }));
+          if (ST.dep === 'p1') svg.append(s('line', { x1: bx + bw / 2, x2: bx + bw / 2, y1: y(d.lo), y2: y(d.hi), stroke: '#eae8f6', 'stroke-opacity': .55, 'stroke-width': 1.2 }));
         });
         svg.append(s('text', { class: 'lbl', x: gx + gw / 2, y: H - m.b + 18, 'text-anchor': 'middle', text: lv }), s('text', { class: 'ax', x: gx + gw / 2, y: H - m.b + 34, 'text-anchor': 'middle', fill: 'var(--ink-3)', 'font-size': 11, text: X.codedep.find(r => r.level === lv).n + ' 题' }));
       });
@@ -436,12 +446,12 @@
       const act = ST.kinds || ['数学推理与多选', '开放域多文档问答', '代码生成 (Pass@1)'], pts = X.concise17.filter(d => act.includes(d.task));
       const H = chartH(W), m = { l: 62, r: 24, t: 22, b: 50 }, svg = frame(host, W, H);
       const x = lin(0, 60, m.l, W - m.r), y = lin(-4, 13, H - m.b, m.t);
-      svg.append(s('rect', { x: x(0), y: y(13), width: x(60) - x(0), height: y(0) - y(13), fill: 'rgba(79,209,154,.05)' }), s('text', { x: x(59), y: y(12.2), 'text-anchor': 'end', 'font-size': 11.5, fill: '#4fd19a', text: '省 Token，评分不降' }));
+      svg.append(s('rect', { x: x(0), y: y(13), width: x(60) - x(0), height: y(0) - y(13), fill: 'rgba(111, 197, 161, 0.074)' }), s('text', { x: x(59), y: y(12.2), 'text-anchor': 'end', 'font-size': 11.5, fill: '#6fc5a1', text: '省 Token，评分不降' }));
       yAxis(svg, y, [-4, 0, 4, 8, 12], m.l, W - m.r, v => (v > 0 ? '+' : '') + v, '配对差值 Δ（百分点）');
       xAxis(svg, x, [0, 10, 20, 30, 40, 50, 60], H - m.b, v => v + '%', 'Token 节省率 ρ');
-      svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: 'rgba(255,255,255,.4)' }));
+      svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: 'rgba(234, 232, 246, 0.414)' }));
       pts.forEach(d => {
-        const nd = shape(SHAPES[d.task], x(d.saving), y(d.delta), 6, { fill: M[d.model].line, 'fill-opacity': .9, stroke: '#fff', 'stroke-width': .9 });
+        const nd = shape(SHAPES[d.task], x(d.saving), y(d.delta), 6, { fill: M[d.model].line, 'fill-opacity': .9, stroke: '#2b1b51', 'stroke-width': 1.2 });
         nd.addEventListener('pointermove', e => showTip(e, `${M[d.model].name} · ${d.bench}`, [['Token 节省率', pct(d.saving, 2), M[d.model].line], ['配对差值', sgn(d.delta, 2) + ' pp']], d.task));
         nd.addEventListener('pointerleave', hideTip); svg.append(nd);
         if (Math.abs(d.delta) > 4 || d.saving > 50) svg.append(s('text', { x: x(d.saving) + 9, y: y(d.delta) + 4, 'font-size': 11, fill: 'var(--ink-2)', text: `${M[d.model].short} · ${d.bench}` }));
@@ -471,10 +481,10 @@
         const c = cell(id, ST.task, ST.prompt), b = cell(id, ST.task, 'DefaultCoT'), cx = m.l + gw * i + gw / 2;
         if (!c) return;
         svg.append(s('rect', { x: cx - bw / 2, y: y(c.acc), width: bw, height: y(0) - y(c.acc), rx: 6, fill: M[id].line, 'fill-opacity': .88 }));
-        if (b && ST.prompt !== 'DefaultCoT') svg.append(s('line', { x1: cx - bw / 2 - 8, x2: cx + bw / 2 + 8, y1: y(b.acc), y2: y(b.acc), stroke: '#fff', 'stroke-dasharray': '4 3', 'stroke-width': 1.4 }));
+        if (b && ST.prompt !== 'DefaultCoT') svg.append(s('line', { x1: cx - bw / 2 - 8, x2: cx + bw / 2 + 8, y1: y(b.acc), y2: y(b.acc), stroke: '#eae8f6', 'stroke-dasharray': '4 3', 'stroke-width': 1.4 }));
         svg.append(s('text', { class: 'lbl-strong', x: cx, y: y(c.acc) - 8, 'text-anchor': 'middle', 'font-size': 14, text: pct(c.acc) }),
           s('text', { class: 'lbl', x: cx, y: H - m.b + 18, 'text-anchor': 'middle', text: M[id].name }),
-          s('text', { x: cx, y: H - m.b + 34, 'text-anchor': 'middle', 'font-size': 11, fill: c.tr > 10 ? '#f2a35e' : 'var(--ink-3)', text: `截断 ${pct(c.tr)} · ${fmt(c.tok, 0)} Token` }));
+          s('text', { x: cx, y: H - m.b + 34, 'text-anchor': 'middle', 'font-size': 11, fill: c.tr > 10 ? '#fa9355' : 'var(--ink-3)', text: `截断 ${pct(c.tr)} · ${fmt(c.tok, 0)} Token` }));
         if (b && ST.prompt !== 'DefaultCoT') svg.append(s('text', { x: cx + bw / 2 + 10, y: y(b.acc) + 4, 'font-size': 10.5, fill: 'var(--ink-3)', text: '默认分步' }));
       });
       curRows = ids.map(id => { const c = cell(id, ST.task, ST.prompt); return { 模型: M[id].name, 题库: TN[ST.task], 提示: ST.prompt, '准确率(%)': +c.acc.toFixed(1), 平均Token: +c.tok.toFixed(1), '截断率(%)': +c.tr.toFixed(1) }; });
@@ -508,7 +518,7 @@
         cols.forEach((t, j) => {
           const ox = 70 + pw * j + 8, oy = 30 + ph * i + 6, w = pw - 20, hh = ph - 26;
           const x = logS(1, 800, ox, ox + w), y = lin(0, 100, oy + hh, oy), pts = CELLS.filter(c => c.m === id && c.t === t.id);
-          svg.append(s('rect', { x: ox, y: oy, width: w, height: hh, rx: 6, fill: 'rgba(255,255,255,.025)', stroke: 'rgba(255,255,255,.06)' }));
+          svg.append(s('rect', { x: ox, y: oy, width: w, height: hh, rx: 6, fill: '#25134a', stroke: 'rgba(234, 232, 246, 0.103)' }));
           [25, 50, 75].forEach(v => svg.append(s('line', { class: 'gridl', x1: ox, x2: ox + w, y1: y(v), y2: y(v) })));
           if (i === 3) [1, 10, 100, 800].forEach(v => svg.append(s('text', { x: x(v), y: oy + hh + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--ink-3)', text: v })));
           if (j === 0) [0, 50, 100].forEach(v => svg.append(s('text', { x: ox - 4, y: y(v) + 3, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--ink-3)', text: v })));
@@ -516,8 +526,8 @@
           const xs = pts.map(p => p.tok), lo = Math.max(1, Math.min(...xs)), hi = Math.max(...xs), path = [];
           for (let k = 0; k <= 24; k++) { const tv = Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * k / 24); path.push((k ? 'L' : 'M') + x(tv) + ' ' + y(Math.max(0, Math.min(100, f.b0 + f.b1 * Math.log(tv))))); }
           svg.append(s('path', { d: path.join(''), fill: 'none', stroke: M[id].line, 'stroke-width': 1.8, 'stroke-opacity': .85 }));
-          pts.forEach(p => { const hl = !ST.fam || ST.fam === 'all' || FAMILY(p.p) === ST.fam; const c = s('circle', { cx: x(p.tok), cy: y(p.acc), r: hl ? 3.2 : 2.2, fill: hl ? M[id].line : 'rgba(255,255,255,.25)', 'fill-opacity': hl ? .95 : .5 }); c.addEventListener('pointermove', e => showTip(e, `${M[id].name} · ${t.name} · ${p.p}`, [['准确率', pct(p.acc)], ['平均 Token', fmt(p.tok, 1)], ['截断率', pct(p.tr)]])); c.addEventListener('pointerleave', hideTip); svg.append(c); });
-          svg.append(s('text', { x: ox + w - 6, y: oy + hh - 8, 'text-anchor': 'end', 'font-size': 10.5, fill: f.r2 > .6 ? '#fff' : 'var(--ink-3)', text: `R² = ${f.r2.toFixed(2)}` }));
+          pts.forEach(p => { const hl = !ST.fam || ST.fam === 'all' || FAMILY(p.p) === ST.fam; const c = s('circle', { cx: x(p.tok), cy: y(p.acc), r: hl ? 3.2 : 2.2, fill: hl ? M[id].line : 'rgba(234, 232, 246, 0.23)', 'fill-opacity': hl ? .9 : .45 }); c.addEventListener('pointermove', e => showTip(e, `${M[id].name} · ${t.name} · ${p.p}`, [['准确率', pct(p.acc)], ['平均 Token', fmt(p.tok, 1)], ['截断率', pct(p.tr)]])); c.addEventListener('pointerleave', hideTip); svg.append(c); });
+          svg.append(s('text', { x: ox + w - 6, y: oy + hh - 8, 'text-anchor': 'end', 'font-size': 10.5, fill: f.r2 > .6 ? '#eae8f6' : 'var(--ink-3)', 'font-weight': f.r2 > .6 ? 600 : 400, text: `R² = ${f.r2.toFixed(2)}` }));
           rows.push({ 模型: M[id].name, 题库: t.name, 截距: +f.b0.toFixed(2), 斜率: +f.b1.toFixed(2), R2: +f.r2.toFixed(3) });
         });
       });
@@ -545,11 +555,11 @@
       const ids = activeModels(['qwen', 'qwen3', 'deepseek', 'hy4']), data = CELLS.filter(c => c.t === ST.task && ids.includes(c.m));
       const inR = c => AX.every((a, i) => { const r = ST.axes[a.k]; if (!r) return true; const v = Math.min(Math.max(c[a.k], a.d[0]), a.d[1]); return v >= r[0] && v <= r[1]; });
       const lines = s('g');
-      data.forEach(c => { const on = inR(c); lines.append(s('path', { d: AX.map((a, i) => (i ? 'L' : 'M') + xs[i] + ' ' + sc[i](Math.min(Math.max(c[a.k], a.d[0]), a.d[1]))).join(''), fill: 'none', stroke: on ? M[c.m].line : 'rgba(255,255,255,.08)', 'stroke-width': on ? 1.4 : 1, 'stroke-opacity': on ? .7 : 1 })); });
+      data.forEach(c => { const on = inR(c); lines.append(s('path', { d: AX.map((a, i) => (i ? 'L' : 'M') + xs[i] + ' ' + sc[i](Math.min(Math.max(c[a.k], a.d[0]), a.d[1]))).join(''), fill: 'none', stroke: on ? M[c.m].line : 'rgba(234, 232, 246, 0.092)', 'stroke-width': on ? 1.4 : 1, 'stroke-opacity': on ? .65 : 1 })); });
       svg.append(lines);
       AX.forEach((a, i) => {
         const g = s('g', { class: 'ax' }), tk = a.log ? [1, 10, 100, 800] : ticks(a.d[0], a.d[1], 4);
-        g.append(s('line', { x1: xs[i], x2: xs[i], y1: m.t, y2: H - m.b, stroke: 'rgba(255,255,255,.35)' }));
+        g.append(s('line', { x1: xs[i], x2: xs[i], y1: m.t, y2: H - m.b, stroke: 'rgba(234, 232, 246, 0.322)' }));
         tk.forEach(v => g.append(s('text', { x: xs[i] - 6, y: sc[i](v) + 4, 'text-anchor': 'end', text: v })));
         g.append(s('text', { class: 'lbl-strong', x: xs[i], y: m.t - 14, 'text-anchor': 'middle', text: a.n }));
         const r = ST.axes[a.k];
@@ -584,8 +594,8 @@
       const FAM = [['回答组织', p => /^(NoCoT|DefaultCoT|BeConcise|StepLimit)/.test(p)], ['作答语言', p => p.startsWith('Chinese')], ['词数上限', p => p.startsWith('WordLimit')], ['字母上限', p => p.startsWith('CharLimit')], ['Token 上限', p => p.startsWith('TokenLimit')], ['表达格式', p => FAMILY(p) === '表达格式']];
       const H = chartH(W), svg = frame(host, W, H), cx = W / 2, cy = H / 2 + 8, R = Math.min(W, H) * .36, ids = activeModels(['qwen', 'qwen3', 'deepseek', 'hy4']);
       const ang = i => -Math.PI / 2 + i * 2 * Math.PI / FAM.length, P = (i, v) => [cx + Math.cos(ang(i)) * R * v / 100, cy + Math.sin(ang(i)) * R * v / 100];
-      [25, 50, 75, 100].forEach(v => { svg.append(s('path', { d: FAM.map((f, i) => (i ? 'L' : 'M') + P(i, v).join(' ')).join('') + 'Z', fill: v === 100 ? 'rgba(255,255,255,.02)' : 'none', stroke: 'rgba(255,255,255,.1)' })); svg.append(s('text', { x: cx + 4, y: P(0, v)[1] + 12, 'font-size': 10, fill: 'var(--ink-3)', text: v + '%' })); });
-      FAM.forEach((f, i) => { const [x2, y2] = P(i, 100), [lx, ly] = P(i, 116); svg.append(s('line', { x1: cx, y1: cy, x2, y2, stroke: 'rgba(255,255,255,.14)' }), s('text', { class: 'lbl-strong', x: lx, y: ly + 4, 'text-anchor': 'middle', text: f[0] })); });
+      [25, 50, 75, 100].forEach(v => { svg.append(s('path', { d: FAM.map((f, i) => (i ? 'L' : 'M') + P(i, v).join(' ')).join('') + 'Z', fill: v === 100 ? 'rgba(169, 165, 252, 0.034)' : 'none', stroke: 'rgba(234, 232, 246, 0.138)' })); svg.append(s('text', { x: cx + 4, y: P(0, v)[1] + 12, 'font-size': 10, fill: 'var(--ink-3)', text: v + '%' })); });
+      FAM.forEach((f, i) => { const [x2, y2] = P(i, 100), [lx, ly] = P(i, 116); svg.append(s('line', { x1: cx, y1: cy, x2, y2, stroke: 'rgba(234, 232, 246, 0.161)' }), s('text', { class: 'lbl-strong', x: lx, y: ly + 4, 'text-anchor': 'middle', text: f[0] })); });
       const rows = [];
       ids.forEach(id => {
         const vals = FAM.map(f => { const cs = CELLS.filter(c => c.m === id && c.t === ST.task && f[1](c.p)); return cs.reduce((a, c) => a + c.acc, 0) / cs.length; });
@@ -612,10 +622,10 @@
       rows.forEach((r, i) => {
         const yy = m.t + i * rowH, on = r.group === sel;
         const g = s('g', { style: 'cursor:pointer' });
-        if (on) g.append(s('rect', { x: 4, y: yy, width: W - 8, height: rowH, rx: 8, fill: 'rgba(173,162,255,.12)', stroke: 'rgba(173,162,255,.45)' }));
+        if (on) g.append(s('rect', { x: 4, y: yy, width: W - 8, height: rowH, rx: 8, fill: 'rgba(169, 165, 252, 0.121)', stroke: 'rgba(169, 165, 252, 0.54)' }));
         g.append(s('text', { class: on ? 'lbl-strong' : 'lbl', x: m.l - 10, y: yy + rowH * .66, 'text-anchor': 'end', text: r.group }));
         K.forEach(([k], j) => { const v = r[k] || 0; g.append(s('rect', { x: m.l + cw * j + 2, y: yy + 3, width: cw - 4, height: rowH - 6, rx: 5, fill: seqFill(v / 100) }), s('text', { x: m.l + cw * j + cw / 2, y: yy + rowH * .66, 'text-anchor': 'middle', 'font-size': 11, fill: seqText(v / 100), text: v >= .5 ? fmt(v, 1) : '·' })); });
-        g.append(s('rect', { x: W - m.r + 14, y: yy + 8, width: Math.max(1, r.trunc / 16 * (m.r - 30)), height: rowH - 16, rx: 3, fill: r.trunc > 10 ? '#f2a35e' : 'rgba(255,255,255,.35)' }), s('text', { x: W - m.r + 18 + r.trunc / 16 * (m.r - 30), y: yy + rowH * .66, 'font-size': 11, fill: 'var(--ink-2)', text: fmt(r.trunc) }));
+        g.append(s('rect', { x: W - m.r + 14, y: yy + 8, width: Math.max(1, r.trunc / 16 * (m.r - 30)), height: rowH - 16, rx: 3, fill: r.trunc > 10 ? '#fb9257' : 'rgba(234, 232, 246, 0.276)' }), s('text', { x: W - m.r + 18 + r.trunc / 16 * (m.r - 30), y: yy + rowH * .66, 'font-size': 11, fill: 'var(--ink-2)', text: fmt(r.trunc) }));
         g.addEventListener('click', () => set({ grp: r.group }));
         svg.append(g);
       });
@@ -624,7 +634,7 @@
     },
     detail() {
       const r = X.style.find(x => x.group === (ST.grp || '分步推理'));
-      const cols = { steps: '#8f7bff', bullets: '#c9c4ea', multiline: '#5b6390', single: '#2c3157' };
+      const cols = { steps: '#a9a5fc', bullets: '#b1a2fa', multiline: '#c5bce8', single: '#170238' };
       return [h('h4', { text: r.group }), h('div', { class: 'big' }, pct(r.trunc), h('small', { text: '截断率' })),
         h('div', { style: 'display:flex;height:14px;border-radius:999px;overflow:hidden;margin:4px 0' }, ['steps', 'bullets', 'multiline', 'single'].map(k => h('span', { style: `width:${r[k]}%;background:${cols[k]}` }))),
         h('div', { class: 'kv' }, h('span', { text: '显式步骤' }), h('b', { text: pct(r.steps) }), h('span', { text: '项目符号' }), h('b', { text: pct(r.bullets) }), h('span', { text: '无标记多行' }), h('b', { text: pct(r.multiline) }), h('span', { text: '单行短答' }), h('b', { text: pct(r.single) })),
@@ -644,24 +654,24 @@
       const fm = ST.fmodel === 'qwen' ? 'qwen' : 'qwen3', selP = ST.sel && rows.find(r => r.prompt === ST.sel) ? ST.sel : 'NoCoT';
       blocks.forEach(([id, d], b) => {
         const bx = m.l + bw * b, act = id === fm && d === ST.docs;
-        if (act) svg.append(s('rect', { x: bx - 4, y: m.t - 44, width: bw - 6, height: H - m.t + 40, rx: 10, fill: 'rgba(173,162,255,.07)', stroke: 'rgba(173,162,255,.4)' }));
+        if (act) svg.append(s('rect', { x: bx - 4, y: m.t - 44, width: bw - 6, height: H - m.t + 40, rx: 10, fill: 'rgba(169, 165, 252, 0.081)', stroke: 'rgba(169, 165, 252, 0.486)' }));
         svg.append(s('text', { class: act ? 'lbl-strong' : 'lbl', x: bx + (bw - 14) / 2, y: m.t - 26, 'text-anchor': 'middle', text: `${M[id].short} · ${d} 篇` }));
         ['首部', '中部', '尾部'].forEach((t, k) => svg.append(s('text', { x: bx + cw * k + cw / 2, y: m.t - 8, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--ink-3)', text: t })));
         rows.forEach((r, i) => {
           const v = r[id + d], yy = m.t + i * rowH;
           v.forEach((val, k) => {
-            const t = (val - 44) / 30, cr = s('rect', { x: bx + cw * k + 1, y: yy + 1, width: cw - 2, height: rowH - 2, rx: 3, fill: seqFill(t), stroke: r.prompt === selP && act ? '#fff' : 'none', 'stroke-width': 1.2, style: 'cursor:pointer' });
+            const t = (val - 44) / 30, cr = s('rect', { x: bx + cw * k + 1, y: yy + 1, width: cw - 2, height: rowH - 2, rx: 3, fill: seqFill(t), stroke: r.prompt === selP && act ? '#eae8f6' : 'none', 'stroke-width': 1.2, style: 'cursor:pointer' });
             cr.addEventListener('click', () => set({ sel: r.prompt, fmodel: id, docs: d }));
             cr.addEventListener('pointermove', e => showTip(e, `${M[id].name} · ${d} 篇 · ${r.prompt}`, [['首部', v[0] + '%'], ['中部', v[1] + '%'], ['尾部', v[2] + '%']]));
             cr.addEventListener('pointerleave', hideTip);
             svg.append(cr, s('text', { x: bx + cw * k + cw / 2, y: yy + rowH * .7, 'text-anchor': 'middle', 'font-size': 10, fill: seqText(t), 'pointer-events': 'none', text: val }));
           });
           if (b === 0) svg.append(s('text', { class: r.prompt === selP ? 'lbl-strong' : 'lbl', x: m.l - 8, y: yy + rowH * .7, 'text-anchor': 'end', text: r.prompt }));
-          if (v[1] < v[0] && v[1] < v[2]) svg.append(s('circle', { cx: bx + bw - 8, cy: yy + rowH / 2, r: 2.6, fill: '#f2a35e' }));
+          if (v[1] < v[0] && v[1] < v[2]) svg.append(s('circle', { cx: bx + bw - 8, cy: yy + rowH / 2, r: 2.6, fill: '#fb9257' }));
         });
       });
       curRows = rows.flatMap(r => blocks.map(([id, d]) => ({ 提示: r.prompt, 模型: M[id].name, 文档数: d, '首部(%)': r[id + d][0], '中部(%)': r[id + d][1], '尾部(%)': r[id + d][2] })));
-      return { svg, legend: h('div', { class: 'chart-legend' }, h('span', { class: 'legend-item' }, h('span', { class: 'swatch-dot', style: 'background:#f2a35e' }), '中部低于首尾两端的行')) };
+      return { svg, legend: h('div', { class: 'chart-legend' }, h('span', { class: 'legend-item' }, h('span', { class: 'swatch-dot', style: 'background:#fb9257' }), '中部低于首尾两端的行')) };
     },
     detail() {
       const W = 290, H = 190, m = { l: 30, r: 8, t: 12, b: 30 }, svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' }), x = lin(1, 20, m.l, W - m.r), y = lin(45, 75, H - m.b, m.t);
@@ -693,18 +703,18 @@
       const band = (a, ay, b, by, hgt, col, op, label) => { const x0 = a.x + nw, x1 = b.x, mx = (x0 + x1) / 2; const p = s('path', { d: `M${x0} ${ay}C${mx} ${ay} ${mx} ${by} ${x1} ${by}L${x1} ${by + hgt}C${mx} ${by + hgt} ${mx} ${ay + hgt} ${x0} ${ay + hgt}Z`, fill: col, 'fill-opacity': op }); if (label) { p.addEventListener('pointermove', e => showTip(e, label[0], [['回答数', int(label[1])], ['占全部回答', pct(label[1] / C.n * 100, 2)]])); p.addEventListener('pointerleave', hideTip); } svg.append(p); };
       for (let i = 0; i < 2; i++) {
         const okA = node(i, true), noA = node(i, false), okB = node(i + 1, true), noB = node(i + 1, false), gain = cols[i + 1][1] - cols[i][1];
-        band(okA, okA.y, okB, okB.y, okA.h, '#4fd19a', .16, [`${cols[i][0]}判对 → ${cols[i + 1][0]}判对`, cols[i][1]]);
-        band(noA, noA.y, okB, okB.y + okA.h, gain * k, '#ada2ff', .7, [`${cols[i][0]}判错 → ${cols[i + 1][0]}判对`, gain]);
-        band(noA, noA.y + gain * k, noB, noB.y, noB.h, 'rgba(255,255,255,.5)', .1, [`两套口径都判错`, C.n - cols[i + 1][1]]);
+        band(okA, okA.y, okB, okB.y, okA.h, '#6fc5a1', .16, [`${cols[i][0]}判对 → ${cols[i + 1][0]}判对`, cols[i][1]]);
+        band(noA, noA.y, okB, okB.y + okA.h, gain * k, '#a9a5fc', .55, [`${cols[i][0]}判错 → ${cols[i + 1][0]}判对`, gain]);
+        band(noA, noA.y + gain * k, noB, noB.y, noB.h, 'rgba(234, 232, 246, 0.276)', .14, [`两套口径都判错`, C.n - cols[i + 1][1]]);
       }
       cols.forEach(([n, v], i) => {
         const ok = node(i, true), no = node(i, false);
-        svg.append(s('rect', { x: ok.x, y: ok.y, width: nw, height: ok.h, rx: 3, fill: '#4fd19a' }), s('rect', { x: no.x, y: no.y, width: nw, height: no.h, rx: 3, fill: '#5b6390' }));
+        svg.append(s('rect', { x: ok.x, y: ok.y, width: nw, height: ok.h, rx: 3, fill: '#6fc5a1' }), s('rect', { x: no.x, y: no.y, width: nw, height: no.h, rx: 3, fill: '#6a6485' }));
         const anc = i === 0 ? 'start' : i === 2 ? 'end' : 'middle', tx = i === 0 ? ok.x : i === 2 ? ok.x + nw : ok.x + nw / 2;
-        svg.append(s('text', { class: 'lbl-strong', x: tx, y: m.t - 26, 'text-anchor': anc, text: n }), s('text', { x: tx, y: m.t - 10, 'text-anchor': anc, 'font-size': 11.5, fill: '#4fd19a', text: `判对 ${int(v)}（${pct(v / C.n * 100)}）` }));
+        svg.append(s('text', { class: 'lbl-strong', x: tx, y: m.t - 26, 'text-anchor': anc, text: n }), s('text', { x: tx, y: m.t - 10, 'text-anchor': anc, 'font-size': 11.5, fill: '#6fc5a1', 'font-weight': 500, text: `判对 ${int(v)}（${pct(v / C.n * 100)}）` }));
       });
       curRows = [{ 口径: '首行匹配', 判对: C.first, 占比: +(C.first / C.n * 100).toFixed(2) }, { 口径: '末行精确匹配', 判对: C.strict, 占比: +(C.strict / C.n * 100).toFixed(2) }, { 口径: '末段包含', 判对: C.final, 占比: +(C.final / C.n * 100).toFixed(2) }, { 口径: '全文包含', 判对: C.full, 占比: +(C.full / C.n * 100).toFixed(2) }];
-      return { svg, legend: h('div', { class: 'chart-legend' }, h('span', { class: 'legend-item' }, h('span', { class: 'swatch-dot', style: 'background:#4fd19a' }), '判对'), h('span', { class: 'legend-item' }, h('span', { class: 'swatch-dot', style: 'background:#ada2ff' }), '前一口径判错、后一口径判对'), h('span', { class: 'legend-item' }, h('span', { class: 'swatch-dot', style: 'background:#5b6390' }), '判错')), C };
+      return { svg, legend: h('div', { class: 'chart-legend' }, h('span', { class: 'legend-item' }, h('span', { class: 'swatch-dot', style: 'background:#6fc5a1' }), '判对'), h('span', { class: 'legend-item' }, h('span', { class: 'swatch-dot', style: 'background:#a9a5fc' }), '前一口径判错、后一口径判对'), h('span', { class: 'legend-item' }, h('span', { class: 'swatch-dot', style: 'background:#6a6485' }), '判错')), C };
     },
     detail(r) {
       const C = r.C;
@@ -840,4 +850,78 @@
   readQuery();
   addEventListener('hashchange', route);
   route();
+})();
+
+
+/* === 讲解工具：光标高亮、点击波纹与快捷键 ===
+   录屏讲解时打开“讲解光标”（快捷键 L），观众能看清鼠标停在哪里、点了什么；
+   1–5 跳章节，G 回入口，E 探索台，A 图册，F 全屏，? 显示快捷键卡。 */
+(() => {
+  'use strict';
+  const html = document.documentElement;
+  const btn = document.getElementById('pointer-btn');
+  const card = document.getElementById('zw-keys');
+  const dot = document.createElement('div');
+  dot.className = 'zw-pointer'; dot.setAttribute('aria-hidden', 'true');
+  document.body.append(dot);
+  let on = false;
+  try { on = localStorage.getItem('zw-pointer') === '1'; } catch (e) {}
+  const sync = () => { html.classList.toggle('zw-pointer-on', on); if (btn) btn.setAttribute('aria-pressed', String(on)); };
+  const toggle = () => { on = !on; try { localStorage.setItem('zw-pointer', on ? '1' : '0'); } catch (e) {} sync(); };
+  sync();
+  if (btn) btn.addEventListener('click', toggle);
+  let raf = 0, px = 0, py = 0;
+  addEventListener('pointermove', e => {
+    if (!on || e.pointerType !== 'mouse') return;
+    px = e.clientX; py = e.clientY; dot.classList.add('is-live');
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; dot.style.transform = `translate3d(${px}px, ${py}px, 0)`; });
+  }, { passive: true });
+  html.addEventListener('mouseleave', () => dot.classList.remove('is-live'));
+  addEventListener('pointerdown', e => {
+    if (!on || e.pointerType !== 'mouse') return;
+    dot.classList.add('is-down');
+    const r = document.createElement('div');
+    r.className = 'zw-ripple'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
+    document.body.append(r); setTimeout(() => r.remove(), 680);
+  }, { passive: true, capture: true });
+  addEventListener('pointerup', () => dot.classList.remove('is-down'), { passive: true });
+  const typing = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  const press = sel => { const el = document.querySelector(sel); if (el) el.click(); };
+  addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typing(e.target)) return;
+    if (document.querySelector('dialog[open]') || (window.__zwPrologue && window.__zwPrologue.active)) return;
+    const k = e.key;
+    if (/^[1-5]$/.test(k)) { e.preventDefault(); press(`.deck-nav a[href="#s${k}"]`); }
+    else if (k === 'g' || k === 'G' || k === '0') { e.preventDefault(); press('.brand'); }
+    else if (k === 'e' || k === 'E') { e.preventDefault(); press('.app-nav a[data-v="explore"]'); }
+    else if (k === 'a' || k === 'A') { e.preventDefault(); press('.app-nav a[data-v="atlas"]'); }
+    else if (k === 'l' || k === 'L') { e.preventDefault(); toggle(); }
+    else if (k === 'f' || k === 'F') { const pb = document.getElementById('present-btn'); if (pb && !pb.hidden) { e.preventDefault(); pb.click(); } }
+    else if (k === '?' && card) { e.preventDefault(); card.hidden = !card.hidden; }
+    else if (k === 'Escape' && card && !card.hidden) { card.hidden = true; }
+  });
+})();
+
+/* === 缓动滚动：章节跳转时先加速后减速，滚轮或按键可随时打断 === */
+(() => {
+  'use strict';
+  let raf = 0;
+  const stop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
+  ['wheel', 'touchstart', 'pointerdown'].forEach(t => addEventListener(t, stop, { passive: true }));
+  addEventListener('keydown', e => { if (/^(Arrow|Page|Home|End| )/.test(e.key)) stop(); });
+  const ease = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  window.zwScrollTo = el => {
+    stop();
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const y0 = scrollY, y1 = Math.max(0, Math.min(max, el.getBoundingClientRect().top + scrollY));
+    const dist = Math.abs(y1 - y0);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || dist < 2) { scrollTo({ top: y1, behavior: 'instant' }); return; }
+    const dur = Math.min(1250, 520 + dist * 0.22), t0 = performance.now();
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur);
+      scrollTo({ top: y0 + (y1 - y0) * ease(k), behavior: 'instant' });
+      raf = k < 1 ? requestAnimationFrame(step) : 0;
+    };
+    raf = requestAnimationFrame(step);
+  };
 })();

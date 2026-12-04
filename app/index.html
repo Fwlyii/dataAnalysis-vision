@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07080f">
+<meta name="theme-color" content="#1c1238">
 <meta name="color-scheme" content="dark">
-<title>知微模型行为研究</title>
-<meta name="description" content="不同的交互策略，会怎样影响大模型的回答质量？31 种提示策略、3 类任务、4 个模型的对照实验与交互式可视化。">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0f26'/%3E%3Ccircle cx='16' cy='16' r='9.5' fill='none' stroke='%23eef0f8' stroke-width='2'/%3E%3Cpath d='M16 3v5M16 24v5M3 16h5M24 16h5' stroke='%23eef0f8' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='18.2' cy='13.8' r='2.6' fill='%23bc1e72'/%3E%3C/svg%3E">
+<title>知微模型行为研究 · 紫色</title>
+<meta name="description" content="知微：模型参数固定时，输入一侧的选择怎样改变大模型的回答质量与开销？五组同题对照实验、267,610 条响应的交互式可视分析系统。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f4f0'/%3E%3Ccircle cx='16' cy='16' r='9.5' fill='none' stroke='%2318171e' stroke-width='2'/%3E%3Cpath d='M16 3v5M16 24v5M3 16h5M24 16h5' stroke='%2318171e' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='18.2' cy='13.8' r='2.6' fill='%236749e2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="zhiwei.css">
 <link rel="stylesheet" href="zhiwei-gate.css">
 <link rel="stylesheet" href="zhiwei-explore.css">
@@ -17,6 +17,17 @@
 </head>
 <body>
 <a class="skip-link" href="#main">跳到正文</a>
+
+<div class="zw-prologue" id="prologue" role="region" aria-label="卷首题词" hidden>
+  <div class="zw-pro-bg" aria-hidden="true"></div>
+  <div class="zw-pro-ring" aria-hidden="true"><svg viewBox="-260 -260 520 520"><circle class="r1" r="236" transform="rotate(-90)"/><circle class="r2" r="214"/><g class="tk"></g></svg></div>
+  <figure class="zw-pro-fig">
+    <blockquote class="zw-pro-quote"><p aria-label="唯天下之静者，乃能见微而知著。"><span class="c">唯</span><span class="c">天</span><span class="c">下</span><span class="c">之</span><span class="c">静</span><span class="c">者</span><span class="c p">，</span><span class="c">乃</span><span class="c">能</span><span class="c k">见</span><span class="c k" data-fly="1">微</span><span class="c">而</span><span class="c k" data-fly="0">知</span><span class="c k">著</span><span class="c p">。</span></p></blockquote>
+    <figcaption class="zw-pro-cite">—— 宋 · 苏洵《辨奸论》</figcaption>
+    <p class="zw-pro-gloss">「知微」二字，取「见微而知著」之意</p>
+  </figure>
+  <p class="zw-pro-hint" aria-hidden="true">点击任意处或按空格跳过</p>
+</div>
 <div class="backdrop" aria-hidden="true"></div>
 <div class="overlay" aria-hidden="true"></div>
 
@@ -35,6 +46,7 @@
     <a href="#s5"><b>05</b>结论与反思</a>
   </nav>
   <nav class="app-nav" aria-label="探索台与图册"><a href="#explore" data-v="explore">探索台</a><a href="#atlas" data-v="atlas">图册</a></nav>
+  <button class="present-btn pointer-btn" type="button" id="pointer-btn" aria-pressed="false" title="高亮鼠标位置与点击，便于录屏讲解（快捷键 L；按 ? 查看全部快捷键）">讲解光标</button>
   <button class="present-btn" type="button" id="present-btn" aria-pressed="false" hidden>全屏放映</button>
   <div class="read-progress" aria-hidden="true"><span></span></div>
 </header>
@@ -42,7 +54,7 @@
 <section class="zw-gate" id="gateway" aria-labelledby="zw-gate-title" hidden>
   <canvas class="zw-gate-field" aria-hidden="true"></canvas>
   <div class="zw-gate-grain" aria-hidden="true"></div>
-  <div class="zw-gate-topline"><span>MODEL BEHAVIOR OBSERVATORY</span><span>交互策略 · 模型行为</span></div>
+  <div class="zw-gate-topline"><span>MODEL BEHAVIOR OBSERVATORY</span><span>大模型交互行为实证研究</span></div>
   <div class="zw-gate-scene">
     <svg class="zw-gate-traces" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
       <path d="M500 272 Q300 272 225 125M500 272 Q700 272 775 125M500 272 Q760 272 845 367M500 272 Q500 420 500 475M500 272 Q240 272 155 367"/>
@@ -58,57 +70,70 @@
       </svg>
     </div>
     <header class="zw-gate-heading">
-      <p class="zw-gate-eyebrow">从细微处，看见规律</p>
+      <p class="zw-gate-eyebrow">见微而知著 · 交互行为研究</p>
       <h1 id="zw-gate-title">知微</h1>
-      <p class="zw-gate-subtitle">五条路径，同一个研究现场</p>
-      <p class="zw-gate-instruction">选择一束光，开始探索</p>
+      <p class="zw-gate-subtitle">输出要求 · 证据布局 · 执行反馈</p>
     </header>
     <nav class="zw-gate-orbits" aria-label="五个研究板块">
-      <a class="zw-orb-link" href="#s1" style="--tone:173,162,255;--shade:49,30,117;--orb-x:22.5%;--orb-y:20.8%;--delay:0s">
+      <a class="zw-orb-link" href="#s1" style="--tone:155,134,242;--shade:91,63,214;--orb-x:22.5%;--orb-y:20.8%;--delay:0s">
         <span class="zw-orb" aria-hidden="true"><span class="zw-orb-shell"><span class="zw-orb-flow"></span><span class="zw-orb-core"></span><span class="zw-orb-sheen"></span><span class="zw-orb-meridian"></span><span class="zw-orb-spark"></span></span><span class="zw-orb-halo"></span><span class="zw-orb-index">01</span></span>
         <span class="zw-orb-caption"><b>研究问题</b><small>QUESTION</small><span>从一个问题出发 <i aria-hidden="true">↗</i></span></span>
       </a>
-      <a class="zw-orb-link" href="#s2" style="--tone:108,156,255;--shade:17,47,127;--orb-x:77.5%;--orb-y:20.8%;--delay:-1.6s">
+      <a class="zw-orb-link" href="#s2" style="--tone:118,144,234;--shade:66,84,168;--orb-x:77.5%;--orb-y:20.8%;--delay:-1.6s">
         <span class="zw-orb" aria-hidden="true"><span class="zw-orb-shell"><span class="zw-orb-flow"></span><span class="zw-orb-core"></span><span class="zw-orb-sheen"></span><span class="zw-orb-meridian"></span><span class="zw-orb-spark"></span></span><span class="zw-orb-halo"></span><span class="zw-orb-index">02</span></span>
         <span class="zw-orb-caption"><b>实验设计</b><small>EXPERIMENT</small><span>理解比较的方式 <i aria-hidden="true">↗</i></span></span>
       </a>
-      <a class="zw-orb-link" href="#s3" style="--tone:94,218,200;--shade:12,78,94;--orb-x:84.5%;--orb-y:61.2%;--delay:-3.2s">
+      <a class="zw-orb-link" href="#s3" style="--tone:94,196,164;--shade:35,128,95;--orb-x:84.5%;--orb-y:61.2%;--delay:-3.2s">
         <span class="zw-orb" aria-hidden="true"><span class="zw-orb-shell"><span class="zw-orb-flow"></span><span class="zw-orb-core"></span><span class="zw-orb-sheen"></span><span class="zw-orb-meridian"></span><span class="zw-orb-spark"></span></span><span class="zw-orb-halo"></span><span class="zw-orb-index">03</span></span>
         <span class="zw-orb-caption"><b>数据处理</b><small>PIPELINE</small><span>循着证据的来路 <i aria-hidden="true">↗</i></span></span>
       </a>
-      <a class="zw-orb-link" href="#s4" style="--tone:239,146,199;--shade:106,28,101;--orb-x:50%;--orb-y:79.2%;--delay:-4.8s">
+      <a class="zw-orb-link" href="#s4" style="--tone:218,116,168;--shade:162,38,102;--orb-x:50%;--orb-y:79.2%;--delay:-4.8s">
         <span class="zw-orb" aria-hidden="true"><span class="zw-orb-shell"><span class="zw-orb-flow"></span><span class="zw-orb-core"></span><span class="zw-orb-sheen"></span><span class="zw-orb-meridian"></span><span class="zw-orb-spark"></span></span><span class="zw-orb-halo"></span><span class="zw-orb-index">04</span></span>
         <span class="zw-orb-caption"><b>核心发现</b><small>FINDINGS</small><span>让数据呈现规律 <i aria-hidden="true">↗</i></span></span>
       </a>
-      <a class="zw-orb-link" href="#s5" style="--tone:246,189,125;--shade:113,57,40;--orb-x:15.5%;--orb-y:61.2%;--delay:-6.4s">
+      <a class="zw-orb-link" href="#s5" style="--tone:236,166,104;--shade:192,98,34;--orb-x:15.5%;--orb-y:61.2%;--delay:-6.4s">
         <span class="zw-orb" aria-hidden="true"><span class="zw-orb-shell"><span class="zw-orb-flow"></span><span class="zw-orb-core"></span><span class="zw-orb-sheen"></span><span class="zw-orb-meridian"></span><span class="zw-orb-spark"></span></span><span class="zw-orb-halo"></span><span class="zw-orb-index">05</span></span>
         <span class="zw-orb-caption"><b>结论与反思</b><small>REFLECTION</small><span>带着新的问题离开 <i aria-hidden="true">↗</i></span></span>
       </a>
     </nav>
   </div>
-  <footer class="zw-gate-footer"><button type="button" class="zw-gate-replay">重播开场 <span aria-hidden="true">↺</span></button><span>点击光球进入 · 页内滚动浏览 · 左上角返回 · <a class="zw-gate-extra" href="#explore">探索台</a> · <a class="zw-gate-extra" href="#atlas">图册</a></span><a href="#s1" class="zw-gate-start">顺序阅读 <span aria-hidden="true">↓</span></a></footer>
+  <blockquote class="zw-gate-quote" aria-label="卷首名言">
+    <p>“The purpose of computing is insight, not numbers.”</p>
+    <cite>计算之旨，在于洞察，而非数字本身 · Richard W. Hamming</cite>
+  </blockquote>
+  <footer class="zw-gate-footer"><button type="button" class="zw-gate-replay">重播开场 <span aria-hidden="true">↺</span></button><span>点击章节进入 · 页内滚动浏览 · 左上角返回 · <a class="zw-gate-extra" href="#explore">探索台</a> · <a class="zw-gate-extra" href="#atlas">图册</a></span><a href="#s1" class="zw-gate-start">顺序阅读 <span aria-hidden="true">↓</span></a></footer>
   <button type="button" class="zw-gate-skip" hidden>跳过开场 <span aria-hidden="true">↗</span></button>
   <span class="sr-only zw-gate-status" role="status" aria-live="polite"></span>
 </section>
+
+
+<aside class="zw-keys" id="zw-keys" aria-label="讲解快捷键" hidden>
+  <b>讲解快捷键</b>
+  <span><kbd>1</kbd>–<kbd>5</kbd> 跳到五个章节</span>
+  <span><kbd>G</kbd> 回到五球入口</span>
+  <span><kbd>E</kbd> 探索台　<kbd>A</kbd> 图册</span>
+  <span><kbd>←</kbd><kbd>→</kbd> 核心发现翻页</span>
+  <span><kbd>L</kbd> 讲解光标　<kbd>F</kbd> 全屏</span>
+  <span><kbd>?</kbd> 显示或收起本卡</span>
+</aside>
 
 <main id="main">
 
 <!-- 01 研究问题 -->
 <section class="screen hero" id="s1" data-screen aria-labelledby="hero-title">
+  <blockquote class="hero-quote" data-anim style="--d:1" aria-label="卷首名言">
+    <p>「唯天下之静者，乃能见微而知著。」</p>
+    <cite>—— 宋 · 苏洵《辨奸论》</cite>
+  </blockquote>
   <div class="hero-text">
-    <p class="kicker" data-anim style="--d:0">课程设计题目二　AI 对话数据与智能体行为分析</p>
+    <p class="kicker" data-anim style="--d:0">大模型交互行为的对照实验与可视分析</p>
     <h1 id="hero-title" data-anim style="--d:1">知微</h1>
-    <p class="hero-q" data-anim style="--d:2">不同的交互策略，会怎样影响大模型的回答质量？</p>
-    <dl class="hero-stats" data-anim style="--d:3">
-      <div><dt>受测模型</dt><dd data-count="4">4</dd></div>
-      <div><dt>提示策略</dt><dd data-count="31">31</dd></div>
-      <div><dt>任务类型</dt><dd data-count="3">3</dd></div>
-      <div><dt>本页选用回答</dt><dd data-bind="allRecords" data-count="267610">267,610</dd></div>
-    </dl>
-    <ol class="hero-tasks" data-anim style="--d:4" aria-label="三类任务与各自的专项">
-      <li><span class="ht-i">A</span><b>数学与选择题</b><span class="ht-x">专项：作答模板</span><small>GSM8K / MATH500 / MMLU-Pro</small></li>
-      <li><span class="ht-i">B</span><b>文档问答</b><span class="ht-x">专项：证据位置</span><small>NQ-Open</small></li>
-      <li><span class="ht-i">C</span><b>代码</b><span class="ht-x">专项：执行反馈</span><small>CodePromptEval / HumanEval+</small></li>
+    <p class="hero-q" data-anim style="--d:2">当模型参数保持不变，输入一侧的选择会怎样改变回答的质量与开销？</p>
+    <p class="hero-lead" data-anim style="--d:2">结合选题，我们选择了提示词对比、多模型对比和代码修复三个场景，并把它们收进同一个问题：参数不动，只改输入一侧，回答的质量和开销会怎样变？我们用同一批题做对照，每次只改一个条件。</p>
+    <ol class="hero-tasks" data-anim style="--d:4" aria-label="三个调节维度与对应任务">
+      <li><span class="ht-i">p</span><b>提问与输出要求</b><span class="ht-x">组织 · 语言 · 长度 · 格式</span><small>数学与选择题</small><span class="ht-rq"><span class="rq-chip" tabindex="0" aria-describedby="rq1-pop"><em>RQ1</em>多写与简洁<span class="rq-pop" id="rq1-pop" role="tooltip"><strong>研究问题 RQ1</strong><span>让模型多写，准确率会怎样变？只要求“简洁”，能否省 Token 又不掉分？</span><strong>事前预期 H1</strong><span>准确率随输出长度对数增长，冗余表述可以删去而不损失准确率。</span></span></span><span class="rq-chip" tabindex="0" aria-describedby="rq2-pop"><em>RQ2</em>改用中文作答<span class="rq-pop" id="rq2-pop" role="tooltip"><strong>研究问题 RQ2</strong><span>英文数学题只把作答语言改成中文，输出长度、截断与准确率怎样变？</span><strong>事前预期 H2</strong><span>中文能用更少的 Token 写完推导，收益出现在截断多的题库。</span></span></span><span class="rq-chip" tabindex="0" aria-describedby="rq3-pop"><em>RQ3</em>极端限长<span class="rq-pop" id="rq3-pop" role="tooltip"><strong>研究问题 RQ3</strong><span>提示里的长度上限从宽到严，模型的输出会不会一直变短？</span><strong>事前预期 H3</strong><span>上限越严，输出越短。</span></span></span></span></li>
+      <li><span class="ht-i">ℓ</span><b>上下文证据布局</b><span class="ht-x">文档多少 · 证据位置</span><small>多文档问答</small><span class="ht-rq"><span class="rq-chip" tabindex="0" aria-describedby="rq4-pop"><em>RQ4</em>模型 × 位置 × 文档数<span class="rq-pop" id="rq4-pop" role="tooltip"><strong>研究问题 RQ4</strong><span>关键证据放第几篇、一共给几篇，怎样影响命中率？两代模型的差距在各位置是否一样？</span><strong>事前预期 H4</strong><span>命中率随证据位置呈 U 形，新模型在各位置整体更高。</span></span></span></span></li>
+      <li><span class="ht-i">φ</span><b>多轮执行反馈</b><span class="ht-x">反馈方式 · 修改轮次</span><small>代码生成与修复</small><span class="ht-rq"><span class="rq-chip" tabindex="0" aria-describedby="rq5-pop"><em>RQ5</em>模型 × 反馈 × 轮次<span class="rq-pop" id="rq5-pop" role="tooltip"><strong>研究问题 RQ5</strong><span>修代码时给什么反馈、修几轮，怎样影响最终通过率、改坏比例与开销？</span><strong>事前预期 H5</strong><span>没有执行结果的“再检查一遍”收益有限，反馈越具体收益越大，并随轮次递减。</span></span></span></span></li>
     </ol>
   </div>
   <figure class="specimen" data-anim style="--d:2" aria-labelledby="specimen-caption">
@@ -124,27 +149,45 @@
 <section class="screen" id="s2" data-screen aria-labelledby="s2-title">
   <header class="screen-head" data-anim style="--d:0">
     <p class="idx"><b>02</b>实验设计</p>
-    <h2 id="s2-title">31 种提示策略，覆盖三类任务</h2>
+    <h2 id="s2-title">三个调节维度，五组同题对照实验</h2>
   </header>
   <div class="s2-grid">
-    <article class="panel strategy-panel is-key" data-key data-anim style="--d:1;--glow:rgba(60,110,255,.7)">
-      <header class="panel-head"><h3>提示策略矩阵</h3><p class="hint">悬停任一策略，查看实际发送的指令</p></header>
+    <article class="panel strategy-panel is-key" data-key data-anim style="--d:1">
+      <header class="panel-head"><h3>提示策略矩阵</h3><p class="hint">点选任意策略，查看发给模型的原话，以及它在一次调用中的位置</p></header>
       <div class="strategy-matrix" id="strategy-matrix"></div>
       <div class="strategy-detail" id="strategy-detail" aria-live="polite"></div>
+      <div class="design-block"><p class="ca-cap">比较如何站得住<span>三处控制，让差异只来自被改变的那一格</span></p>
+      <ul class="facts design-notes" aria-label="实验设计的三个要点">
+        <li title="每组实验只改变一个维度；题目文本、采样温度、评分规则与输出上限（推理与问答 800 Token，代码 2,048 Token）全部固定">
+          <svg viewBox="0 0 56 36" aria-hidden="true"><path class="dn-track" d="M15 7H54M15 18H54M15 29H54"/><text x="0" y="10.5">p</text><text x="0" y="21.5">ℓ</text><text x="0" y="32.5">φ</text><circle class="dn-lock" cx="31" cy="7" r="3.3"/><circle class="dn-move" cx="46" cy="18" r="4.4"/><circle class="dn-lock" cx="31" cy="29" r="3.3"/></svg>
+          <b>单因素对照</b><span>每组只动一个维度，题目、温度与输出上限全部锁定</span></li>
+        <li title="代码修复：1,570 个公开测试只用来生成给模型看的反馈；122,459 个保留测试只用来评分，模型始终看不到">
+          <svg viewBox="0 0 56 36" aria-hidden="true"><rect class="dn-pub" x="1.5" y="7" width="22" height="22" rx="5"/><text class="dn-ch" x="12.5" y="22.6">练</text><path class="dn-wall" d="M28 2V34"/><rect class="dn-hold" x="32.5" y="7" width="22" height="22" rx="5"/><text class="dn-ch dn-ch-b" x="43.5" y="22.6">考</text></svg>
+          <b>考练分离</b><span>公开测试只作反馈，保留测试只管评分</span></li>
+        <li title="同一道题的多条回答高度相关（设计效应 19.8–43.1），区间以题为单位做配对 Bootstrap；按回答条数算会窄到三分之一至六分之一">
+          <svg viewBox="0 0 56 36" aria-hidden="true"><path class="dn-narrow" d="M20 10H36"/><circle class="dn-mid" cx="28" cy="10" r="2.4"/><path class="dn-wide" d="M5 26H51M5 22.5V29.5M51 22.5V29.5"/><circle class="dn-mid" cx="28" cy="26" r="2.6"/></svg>
+          <b>按题重采样</b><span>同题回答并不独立，区间按题计算，不虚报显著</span></li>
+      </ul>
+      </div>
     </article>
     <article class="panel plate ledger-panel" id="plate-ledger" data-anim style="--d:2">
       <header class="panel-head"><h3 id="ledger-title">5 组实验</h3><div class="panel-tools"></div></header>
-      <div class="panel-body"><div class="chart" id="chart-ledger"></div></div>
-      <footer class="panel-foot"><span class="src">单位：份模型回答</span></footer>
+      <div class="panel-body dm-body">
+        <div class="dm" role="table" aria-label="五组实验分别改变哪个调节维度">
+          <div class="dm-row dm-head" role="row"><span role="columnheader">实验</span><span role="columnheader"><i>p</i>输出要求</span><span role="columnheader"><i>ℓ</i>证据布局</span><span role="columnheader"><i>φ</i>执行反馈</span><span role="columnheader">受测模型</span></div>
+          <div class="dm-row" role="row"><span class="dm-name" role="rowheader"><b>数学与选择题</b><small>GSM8K · MATH500 · MMLU-Pro</small></span><span class="dm-cell is-var" role="cell"><i aria-hidden="true"></i><em>全部提示</em></span><span class="dm-cell is-na" role="cell"><i aria-hidden="true"></i></span><span class="dm-cell is-na" role="cell"><i aria-hidden="true"></i></span><span class="dm-models" title="Qwen2.5 7B、Qwen3 8B、DeepSeek Flash、HY4 preview"><i style="background:#a9a5fc"></i><i style="background:#fb9257"></i><i style="background:#69c7a1"></i><i style="background:#ff81b5"></i></span></div>
+          <div class="dm-row" role="row"><span class="dm-name" role="rowheader"><b>多文档问答</b><small>NQ-Open</small></span><span class="dm-cell is-var" role="cell"><i aria-hidden="true"></i><em>全部提示</em></span><span class="dm-cell is-var" role="cell"><i aria-hidden="true"></i><em>文档数与位置</em></span><span class="dm-cell is-na" role="cell"><i aria-hidden="true"></i></span><span class="dm-models" title="Qwen2.5 7B、Qwen3 8B"><i style="background:#a9a5fc"></i><i style="background:#fb9257"></i></span></div>
+          <div class="dm-row" role="row"><span class="dm-name" role="rowheader"><b>证据位置扫描</b><small>NQ-Open · 二十篇文档</small></span><span class="dm-cell is-fix" role="cell"><i aria-hidden="true"></i><em>只给答案</em></span><span class="dm-cell is-var" role="cell"><i aria-hidden="true"></i><em>证据逐位挪动</em></span><span class="dm-cell is-na" role="cell"><i aria-hidden="true"></i></span><span class="dm-models" title="Qwen2.5 7B、Qwen3 8B"><i style="background:#a9a5fc"></i><i style="background:#fb9257"></i></span></div>
+          <div class="dm-row" role="row"><span class="dm-name" role="rowheader"><b>代码生成</b><small>CodePromptEval</small></span><span class="dm-cell is-var" role="cell"><i aria-hidden="true"></i><em>全部提示</em></span><span class="dm-cell is-na" role="cell"><i aria-hidden="true"></i></span><span class="dm-cell is-na" role="cell"><i aria-hidden="true"></i></span><span class="dm-models" title="Qwen2.5 7B、Qwen3 8B、DeepSeek Flash"><i style="background:#a9a5fc"></i><i style="background:#fb9257"></i><i style="background:#69c7a1"></i></span></div>
+          <div class="dm-row" role="row"><span class="dm-name" role="rowheader"><b>代码修复</b><small>HumanEval+</small></span><span class="dm-cell is-fix" role="cell"><i aria-hidden="true"></i><em>固定指令</em></span><span class="dm-cell is-na" role="cell"><i aria-hidden="true"></i></span><span class="dm-cell is-var" role="cell"><i aria-hidden="true"></i><em>反馈与轮次</em></span><span class="dm-models" title="Qwen2.5 7B、Qwen3 8B"><i style="background:#a9a5fc"></i><i style="background:#fb9257"></i></span></div>
+        </div>
+        <p class="dm-legend"><span class="dm-cell is-var"><i></i><em>本组改变</em></span><span class="dm-cell is-fix"><i></i><em>锁定不变</em></span><span class="dm-cell is-na"><i></i><em>不涉及</em></span></p>
+      </div>
+      <footer class="panel-foot"><span class="src">合计 26.8 万条回答，每组都用同一批题；预实验只用于确定协议，不进入结论</span></footer>
     </article>
     <article class="panel roster-panel is-bare" data-anim style="--d:3">
-      <header class="panel-head"><h3>受测模型与采集</h3></header>
+      <header class="panel-head"><h3>受测模型</h3></header>
       <ul class="model-roster" id="model-roster"></ul>
-      <ul class="facts">
-        <li><b>6</b><span>个公开题库</span></li>
-        <li><b>API</b><span>批量调用采集</span></li>
-        <li><b>匿名</b><span>编号，不公开原文</span></li>
-      </ul>
     </article>
   </div>
 </section>
@@ -153,16 +196,22 @@
 <section class="screen" id="s3" data-screen aria-labelledby="s3-title">
   <header class="screen-head" data-anim style="--d:0">
     <p class="idx"><b>03</b>数据处理</p>
-    <h2 id="s3-title">两种原始格式，统一成 21 列记录</h2>
+    <h2 id="s3-title">格式各异的实验日志，汇成一张统一的匿名记录表</h2>
   </header>
   <div class="s3-grid">
-    <article class="panel mapping-panel is-key" id="plate-mapping" data-key data-anim style="--d:1;--glow:rgba(22,170,205,.6)">
+    <article class="panel mapping-panel is-key" id="plate-mapping" data-key data-anim style="--d:1">
       <header class="panel-head"><h3>字段映射</h3><div class="field-picker segmented small" id="field-picker" role="group" aria-label="选择字段"></div></header>
       <div class="mapping-grid" id="mapping-grid"></div>
     </article>
     <article class="panel schema-panel" data-anim style="--d:2">
-      <header class="panel-head"><h3>统一记录的 21 列</h3><p class="hint">与左侧选中的字段联动</p></header>
+      <header class="panel-head"><h3>统一记录的全部字段</h3><p class="hint">与左侧选中的字段联动</p></header>
       <div class="schema-groups" id="schema-groups"></div>
+      <section class="caliber" aria-labelledby="caliber-title">
+        <h4 id="caliber-title">换一种评分口径，结论就可能反转<small>多文档问答：同一批题，“默认分步”与“只给答案”配对比较</small></h4>
+        <div class="segmented small caliber-pick" id="caliber-pick" role="group" aria-label="选择问答评分口径"></div>
+        <div class="caliber-chart" id="caliber-chart"></div>
+        <p class="caliber-note" id="caliber-note" aria-live="polite"></p>
+      </section>
       <p class="pipe-stats" id="unified-note"></p>
     </article>
   </div>
@@ -173,12 +222,17 @@
 <section class="screen findings" id="s4" data-screen aria-labelledby="s4-title">
   <header class="screen-head" data-anim style="--d:0">
     <p class="idx"><b>04</b>核心发现</p>
-    <h2 id="s4-title">七张图，五条结论</h2>
+    <h2 id="s4-title">七幅图版，五项发现</h2>
+    <nav class="find-index" aria-label="按课程要求分类的五项发现，点击跳到对应图版">
+      <span class="fi-group is-low"><em>低维</em><button type="button" data-fi="plate-concise" data-fp="0" title="图版 III · 加半句“保持简洁”">发现一</button><button type="button" data-fi="plate-language" data-fp="1" title="图版 V · 改用中文作答">发现二</button></span>
+      <span class="fi-group is-anomaly"><em>异常</em><button type="button" data-fi="plate-limits" data-fp="0" title="图版 IV · 极端限长反而更长">发现三</button></span>
+      <span class="fi-group is-multi"><em>高维</em><button type="button" data-fi="plate-position" data-fp="1" title="图版 VI · 模型 × 证据位置 × 文档数">发现四</button><button type="button" data-fi="plate-trajectory" data-fp="2" title="图版 VII · 模型 × 反馈方式 × 轮次">发现五</button></span>
+    </nav>
     <div class="pager">
       <div class="pager-tabs" role="tablist" aria-label="核心发现分页">
-        <button type="button" role="tab" id="tab-a" aria-controls="page-a" aria-selected="true" data-page="0">提示策略：总体规律<small>I–IV</small></button>
-        <button type="button" role="tab" id="tab-b" aria-controls="page-b" aria-selected="false" tabindex="-1" data-page="1">专项：数学与文档<small>V–VI</small></button>
-        <button type="button" role="tab" id="tab-c" aria-controls="page-c" aria-selected="false" tabindex="-1" data-page="2">专项：代码<small>VII</small></button>
+        <button type="button" role="tab" id="tab-a" aria-controls="page-a" aria-selected="true" data-page="0">提问与长度规律<small>I–IV</small></button>
+        <button type="button" role="tab" id="tab-b" aria-controls="page-b" aria-selected="false" tabindex="-1" data-page="1">语言与证据位置<small>V–VI</small></button>
+        <button type="button" role="tab" id="tab-c" aria-controls="page-c" aria-selected="false" tabindex="-1" data-page="2">多轮代码修复<small>VII</small></button>
       </div>
       <button type="button" class="pager-arrow" data-pager="-1" aria-label="上一页">‹</button>
       <button type="button" class="pager-arrow" data-pager="1" aria-label="下一页">›</button>
@@ -186,110 +240,110 @@
   </header>
 
   <div class="pages">
-    <!-- 页 A：总体规律 -->
+    <!-- 页 A：提问与长度规律 -->
     <div class="page page-a is-active" id="page-a" role="tabpanel" aria-labelledby="tab-a">
       <article class="panel plate" id="plate-budget" data-key data-anim style="--d:1">
         <header class="panel-head">
-          <p class="tag"><b>I</b>总体</p>
-          <h3>Token 越多得分越高，边际收益递减</h3>
-          <div class="panel-tools"><div class="segmented small" id="budget-task" role="group" aria-label="选择题库"></div><div class="segmented small is-hidden" id="budget-axis" role="group" aria-label="横轴刻度"></div><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="说明">i</button></div>
+          <p class="tag"><b>I</b>共通规律</p>
+          <h3>放宽输出篇幅确实有效，但边际收益快速递减</h3>
+          <div class="panel-tools"><div class="segmented small" id="budget-task" role="group" aria-label="选择题库"></div><div class="segmented small" id="budget-axis" role="group" aria-label="横轴刻度"></div><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="查看机制解读">i</button></div>
         </header>
         <div class="panel-body"><div class="chart" id="chart-budget"></div></div>
-        <footer class="panel-foot"><span class="kpi">R² = 0.94 / 0.88 / 0.71</span><span class="src">Qwen2.5 7B，词数上限 1–100 七档，每档 200 题</span></footer>
-        <div class="note"><p class="finding" id="budget-finding"></p><p class="reading">横轴是实际平均输出 Token；曲线为 SR = a + b·ln(Token) 的最小二乘拟合。</p></div>
+        <footer class="panel-foot"><span class="kpi">三个题库都是先陡后平</span><span class="src">Qwen2.5 7B，提示里的词数上限由严到宽</span></footer>
+        <div class="note"><p class="finding" id="budget-finding"></p><p class="reading">横轴为实际平均输出 Token（可切换线性或对数刻度）；实线为对数拟合曲线，紫色阴影仅用于辅助观察趋势走向。</p></div>
         <div hidden><div class="chart" id="chart-budget-r2"></div></div>
       </article>
 
       <article class="panel plate" id="plate-scale" data-anim style="--d:2">
         <header class="panel-head">
-          <p class="tag"><b>II</b>总体</p>
-          <h3>模型排序随题库改变</h3>
-          <div class="panel-tools"><div class="segmented small" id="scale-task" role="group" aria-label="选择题库"></div><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="说明">i</button></div>
+          <p class="tag"><b>II</b>共通规律</p>
+          <h3>换一道题库，模型排序会改写；强模型也更稳健</h3>
+          <div class="panel-tools"><div class="segmented small" id="scale-task" role="group" aria-label="选择题库"></div><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="查看机制解读">i</button></div>
         </header>
         <div class="panel-body"><div class="chart" id="chart-scale"></div></div>
-        <footer class="panel-foot"><span class="kpi">MATH500 最大差 18.0 pp</span><span class="src">四个模型，三种回答组织，每格 200 题</span></footer>
-        <div class="note"><p class="finding" id="scale-finding"></p><p class="reading">每行一个模型，三个记号是同一批题在三种回答组织下的规则评分；MoE 标示骨干及激活参数，模型架构与参数组成不同，不据此拟合规模定律。</p></div>
+        <footer class="panel-foot"><span class="kpi">强模型对提示更不敏感</span><span class="src">四个模型 × 三种回答组织</span></footer>
+        <div class="note"><p class="finding" id="scale-finding"></p><p class="reading">每行对应一个模型，三个符号代表同一批题在三种回答组织下的规则评分；MoE 标注骨干及激活参数，四模型架构与代际不同，不据此拟合规模定律。</p></div>
       </article>
 
       <article class="panel plate" id="plate-concise" data-anim style="--d:3">
         <header class="panel-head">
-          <p class="tag is-low"><b>III</b>低维</p>
-          <h3>简洁分步：省 Token，不降分</h3>
-          <div class="panel-tools"><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="说明">i</button></div>
+          <p class="tag is-low"><b>III</b>发现一</p>
+          <h3>加半句“保持简洁”：全线省下开销，绝大多数不降分</h3>
+          <div class="panel-tools"><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="查看机制解读">i</button></div>
         </header>
         <div class="panel-body"><div class="chart" id="chart-concise"></div></div>
-        <footer class="panel-foot"><span class="kpi">17/17 省 Token，15/17 不降分</span><span class="src">17 组模型与任务配对，竖线为 95% 区间</span></footer>
-        <div class="note"><p class="finding" id="concise-finding"></p><p class="reading">横轴为输出 Token 的相对减少，纵轴为得分变化；颜色区分模型，形状区分任务。</p></div>
+        <footer class="panel-foot"><span class="kpi">全部省下开销，绝大多数不降分</span><span class="src">每个点是一组模型与任务，竖线为置信区间</span></footer>
+        <div class="note"><p class="finding" id="concise-finding"></p><p class="reading">横轴为相对默认分步的 Token 节省率，纵轴为同题配对得分差；上方绿色区域代表“既省 Token 又不降分”的帕累托占优区。</p></div>
         <div hidden><div class="chart" id="chart-concise-mini"></div></div>
       </article>
 
       <article class="panel plate plate-anomaly" id="plate-limits" data-anim style="--d:4">
         <header class="panel-head">
-          <p class="tag is-anomaly"><b>IV</b>异常</p>
-          <h3>长度限得过紧，输出反而变长</h3>
-          <div class="panel-tools"><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="说明">i</button></div>
+          <p class="tag is-anomaly"><b>IV</b>发现三 · 异常</p>
+          <h3>极端限长触发反向反弹：越催它简短，反而越啰嗦</h3>
+          <div class="panel-tools"><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="查看机制解读">i</button></div>
         </header>
         <div class="panel-body"><div class="chart" id="chart-limits"></div></div>
-        <footer class="panel-foot"><span class="kpi">9/12 组反弹，最高 ×6.8</span><span class="src">四模型 × 三题库，字母上限 100 → 10</span></footer>
-        <div class="note"><p class="finding" id="limits-finding"></p><p class="reading">条形从 1 倍线出发，向右表示限制更严时输出变长；横轴为对数刻度。</p></div>
+        <footer class="panel-foot"><span class="kpi">多数模型反而写得更长</span><span class="src">字母上限收到最严后，输出是变长还是变短；悬停看细节</span></footer>
+        <div class="note"><p class="finding" id="limits-finding"></p><p class="reading">条形从 ×1 无变化基准线向两侧延伸，右侧橙色区域代表收紧上限后输出反而拉长；横轴采用对数刻度。</p></div>
         <div hidden><p id="limits-detail-title"></p><div id="chart-limits-detail"></div></div>
       </article>
     </div>
 
-    <!-- 页 B：数学与文档 -->
+    <!-- 页 B：语言与证据位置 -->
     <div class="page page-b" id="page-b" role="tabpanel" aria-labelledby="tab-b">
       <article class="panel plate" id="plate-language" data-key data-anim style="--d:1">
         <header class="panel-head">
-          <p class="tag is-low"><b>V</b>低维</p>
-          <h3>中文作答：MATH500 上三个模型提分</h3>
-          <div class="panel-tools"><div class="segmented small" id="language-metric" role="group" aria-label="选择指标"></div><div class="segmented small" id="language-task" role="group" aria-label="选择题库"></div><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="说明">i</button></div>
+          <p class="tag is-low"><b>V</b>发现二</p>
+          <h3>英文题用中文作答：篇幅更短、截断更少，难题随之提分</h3>
+          <div class="panel-tools"><div class="segmented small" id="language-metric" role="group" aria-label="选择指标"></div><div class="segmented small" id="language-task" role="group" aria-label="选择题库"></div><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="查看机制解读">i</button></div>
         </header>
         <div class="panel-body">
           <div class="chart" id="chart-language"></div>
-          <p class="sub-cap">中文减默认的得分差（百分点），点击列切换题库</p>
+          <p class="sub-cap">颜色表示改用中文后的得分变化：紫色提分，橙色降分；点击列可切换题库</p>
           <div class="chart matrix" id="chart-language-matrix"></div>
         </div>
-        <footer class="panel-foot"><span class="kpi">Qwen3 +11.5 pp</span><span class="src">同一批英文原题，每格 200 题</span></footer>
-        <div class="note"><p class="finding" id="language-finding"></p><p class="reading">空心点为默认分步，实心点为中文作答；这是作答模板的对照，不测量模型内部用什么语言思考。</p></div>
+        <footer class="panel-foot"><span class="kpi">截断减少越多，提分越多</span><span class="src">同一批英文原题，只换作答语言</span></footer>
+        <div class="note"><p class="finding" id="language-finding"></p><p class="reading">箭头由默认分步（空心点）指向中文作答（实心点）；本实验对比的是外显作答语言模板，不测量模型内部语言表征。</p></div>
       </article>
 
-      <article class="panel plate is-key" id="plate-position" data-anim style="--d:2;--glow:rgba(200,60,140,.6)">
+      <article class="panel plate is-key" id="plate-position" data-anim style="--d:2">
         <header class="panel-head">
-          <p class="tag is-multi"><b>VI</b>多维</p>
-          <h3>证据位置决定模型差距</h3>
-          <div class="panel-tools"><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="说明">i</button></div>
+          <p class="tag is-multi"><b>VI</b>发现四</p>
+          <h3>新模型的领先集中在首位，证据沉底时差距几乎消失</h3>
+          <div class="panel-tools"><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="查看机制解读">i</button></div>
         </header>
         <div class="panel-body stack-2">
           <div class="chart" id="chart-position"></div>
           <div class="chart" id="chart-position-diff"></div>
         </div>
-        <footer class="panel-foot"><span class="kpi">领先 +16.5 → +2.5 pp</span><span class="src">NQ-Open，20 篇资料，200 题 × 9 个位置</span></footer>
-        <div class="note"><p class="finding" id="position-finding"></p><p class="reading">上图阴影为按题配对的 95% 区间，纵轴从 40% 起；下图为同题差值，两图共用横轴。</p></div>
+        <footer class="panel-foot"><span class="kpi">领先集中在首位，证据沉底时几乎追平</span><span class="src">多文档问答：只挪动证据位置，其余不变</span></footer>
+        <div class="note"><p class="finding" id="position-finding"></p><p class="reading">上图色带为置信区间；下图实心点表示领先明显，空心点表示差别不明显。</p></div>
       </article>
     </div>
 
-    <!-- 页 C：代码修复 -->
+    <!-- 页 C：多轮代码修复 -->
     <div class="page page-c" id="page-c" role="tabpanel" aria-labelledby="tab-c">
       <div class="code-bar" data-anim style="--d:1">
         <ol class="arm-legend" id="arm-legend" aria-label="六种反馈策略，点击可在所有图中突出"></ol>
         <div class="code-tools">
           <div class="segmented small" id="fb-model" role="group" aria-label="选择模型"></div>
-          <button class="ghost-btn" type="button" id="open-cases">真实案例</button>
+          <button class="ghost-btn" type="button" id="open-cases">查看真实案例</button>
         </div>
       </div>
       <div class="code-grid">
-        <article class="panel plate traj-panel is-key" id="plate-trajectory" data-key data-anim style="--d:2;--glow:rgba(188,30,114,.65)">
+        <article class="panel plate traj-panel is-key" id="plate-trajectory" data-key data-anim style="--d:2">
           <header class="panel-head">
-            <p class="tag is-multi"><b>VII</b>多维</p>
-            <h3>具体的失败用例，最能推动修复</h3>
-            <div class="panel-tools"><div class="segmented small" id="fb-metric" role="group" aria-label="选择测试口径"></div><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="说明">i</button></div>
+            <p class="tag is-multi"><b>VII</b>发现五</p>
+            <h3>“再检查一遍”收效甚微，提供具体失败反例最能推动修复</h3>
+            <div class="panel-tools"><div class="segmented small" id="fb-metric" role="group" aria-label="选择测试口径"></div><button class="icon-btn note-btn" type="button" aria-expanded="false" aria-label="查看机制解读">i</button></div>
           </header>
           <div class="panel-body"><div class="chart" id="chart-trajectory"></div></div>
-          <footer class="panel-foot"><span class="kpi">Qwen3 +8.5 pp</span><span class="src">HumanEval+ 164 题 × 3 份初稿，完整测试判定</span></footer>
+          <footer class="panel-foot"><span class="kpi">先止损，再修好，通过就停</span><span class="src">虚线：没有执行信号；实线：带测试反馈</span></footer>
           <div class="note"><p class="finding" id="feedback-finding"></p><p class="reading" id="traj-reading"></p><p class="reading" id="feedback-scope"></p></div>
         </article>
         <article class="panel contrast-card" id="contrast-card" data-anim style="--d:3">
-          <header class="panel-head"><h3 id="contrast-title">配对比较</h3><div class="contrast-pickers" id="contrast-pickers"></div></header>
+          <header class="panel-head"><h3 id="contrast-title">策略配对比较</h3><div class="contrast-pickers" id="contrast-pickers"></div></header>
           <div class="contrast-body" id="contrast-body" aria-live="polite"></div>
         </article>
         <article class="panel tabs-panel" data-anim style="--d:4">
@@ -318,25 +372,26 @@
 <section class="screen" id="s5" data-screen aria-labelledby="s5-title">
   <header class="screen-head" data-anim style="--d:0">
     <p class="idx"><b>05</b>结论与反思</p>
-    <h2 id="s5-title">五条发现，五条使用建议</h2>
+    <h2 id="s5-title">五项核心发现、实践建议与研究边界</h2>
+    <p class="hyp-bar" aria-label="采集数据之前写定的五条预期，逐条检验的结果"><span>事前预期 · 检验</span><i class="hyp" tabindex="0" aria-describedby="hyp1-pop">H1 部分成立<span class="hyp-pop" id="hyp1-pop" role="tooltip"><strong>事前预期 H1</strong><span>准确率随输出长度对数增长，冗余表述可以删去而不掉分。</span><strong>检验结果</strong><span>弱模型上很明显，强模型上很弱；“简洁分步”全部省 Token，绝大多数不降分。</span></span></i><b class="hyp" tabindex="0" aria-describedby="hyp2-pop">H2 成立<span class="hyp-pop" id="hyp2-pop" role="tooltip"><strong>事前预期 H2</strong><span>中文作答能用更少的 Token 写完推导，收益出现在截断多的题库。</span><strong>检验结果</strong><span>难题上截断减少并提分；截断没有减少的模型，也没有提分。</span></span></b><em class="hyp" tabindex="0" aria-describedby="hyp3-pop">H3 被否定<span class="hyp-pop" id="hyp3-pop" role="tooltip"><strong>事前预期 H3</strong><span>提示里的长度上限越严，输出越短。</span><strong>检验结果</strong><span>多数组合在极端上限下，输出反而变长。这个反例成了发现三。</span></span></em><i class="hyp" tabindex="0" aria-describedby="hyp4-pop">H4 部分成立<span class="hyp-pop" id="hyp4-pop" role="tooltip"><strong>事前预期 H4</strong><span>命中率随证据位置呈 U 形，新模型在各个位置都更高。</span><strong>检验结果</strong><span>新模型只有首位优势，没有 U 形；证据放到末尾时，两代几乎追平。</span></span></i><b class="hyp" tabindex="0" aria-describedby="hyp5-pop">H5 成立<span class="hyp-pop" id="hyp5-pop" role="tooltip"><strong>事前预期 H5</strong><span>没有执行结果的“再检查一遍”收益有限，反馈越具体收益越大，并随轮次递减。</span><strong>检验结果</strong><span>成立并细化：无执行信号会把对的改错，反馈粒度的价值因模型而异。</span></span></b></p>
   </header>
   <ol class="advice-grid" id="advice-list" data-focus data-key></ol>
   <div class="s5-bottom" data-anim style="--d:7">
     <section class="panel limits-panel is-bare" aria-labelledby="limits-title">
-      <h3 id="limits-title">局限与反思</h3>
+      <h3 id="limits-title">局限与效度边界</h3>
       <ul class="limit-list" id="limit-list"></ul>
     </section>
     <section class="panel ethics-panel is-bare" aria-labelledby="ethics-title">
-      <h3 id="ethics-title">数据与伦理</h3>
+      <h3 id="ethics-title">数据伦理与透明声明</h3>
       <ul class="limit-list">
-        <li><b>来源</b><span>公开基准题目</span></li>
-        <li><b>匿名</b><span>不公开原文与回答</span></li>
-        <li><b>运行</b><span><code>python3 app/launch.py</code></span></li>
+        <li><b>数据来源</b><span>只用公开学术基准，题目匿名编号</span></li>
+        <li><b>AI 使用</b><span>生成式 AI 只用于界面设计与文字润色；问题、实验与结论由小组完成</span></li>
+        <li><b>复现</b><span>代码、匿名数据与运行说明见下方源码链接</span></li>
       </ul>
     </section>
   </div>
   <nav class="course-resources" aria-label="课程材料">
-    <a href="data/course-report.pdf" target="_blank" rel="noopener">完整课程报告 (120页) <span aria-hidden="true">↗</span></a>
+    <a href="data/course-report.pdf" target="_blank" rel="noopener">完整课程报告 <span aria-hidden="true">↗</span></a>
     <a href="data/course-assignment.pdf" target="_blank" rel="noopener">课程要求 <span aria-hidden="true">↗</span></a>
     <a href="data/case-report.pdf" target="_blank" rel="noopener">案例报告 <span aria-hidden="true">↗</span></a>
     <a href="data/defense-slides.pdf" target="_blank" rel="noopener">答辩 PPT <span aria-hidden="true">↗</span></a>
@@ -367,7 +422,7 @@
   <div class="ext-wrap">
     <header class="screen-head ex-head">
       <p class="idx"><b>EX</b>探索台</p>
-      <h2>十三个视图，自由筛选</h2>
+      <h2>十三个交互视图，自由筛选与下钻</h2>
       <div class="pager">
         <div class="pager-tabs" role="tablist" aria-label="视图分组" id="ex-groups"></div>
         <button type="button" class="pager-arrow" data-step="-1" aria-label="上一个视图">‹</button>
@@ -412,7 +467,7 @@
 </div>
 
 <aside class="rec-drawer" id="rec-drawer" aria-hidden="true" aria-label="典型记录">
-  <header><h3>典型记录</h3><button type="button" class="ghost-btn" id="rec-close">关闭</button></header>
+  <header><h3>典型记录</h3><button type="button" class="icon-btn" id="rec-close" aria-label="关闭">×</button></header>
   <div id="rec-body"></div>
 </aside>
 
